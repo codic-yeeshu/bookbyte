@@ -44,6 +44,8 @@ pnpm preview      # vite preview
 - `client/src/App.jsx` pings `/api/health` on startup and renders `ServerWakeup` if the backend takes >1.5s to respond (Render cold start).
 
 ### Git & Workflow
+- Always work on a dedicated branch and open a Pull Request against `main` (include `Closes #<issue>` when resolving an issue) — never push directly to `main`.
+- Run `/ponytail-review` on the branch diff before opening a PR to catch bugs, security issues, missing tests, and bloat.
 - Use Conventional Commits (`feat(scope): ...`, `fix(scope): ...`, `chore(scope): ...`) matching recent history.
 - Keep diffs focused on the task; verify `pnpm build` in `client/` after frontend edits and exercise changed server endpoints/logic before finishing.
 
