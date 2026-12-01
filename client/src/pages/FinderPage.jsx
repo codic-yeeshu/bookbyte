@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import { clsx } from 'clsx';
 import { getAllBooks } from '../api/books';
 import { FINDER_LENGTHS, findBooks } from '../api/recommendations';
-import { withMockFields } from '../mocks/bookExtras';
 import { GENRES } from '../mocks/genres';
 import { useMobileChrome } from '../context/MobileChromeContext';
 import BookCover from '../components/BookCover';
@@ -74,9 +73,9 @@ const FinderPage = () => {
   useMobileChrome({ back: true, title: 'Book finder', hideTabbar: true });
 
   useEffect(() => {
-    getAllBooks()
+    getAllBooks({ limit: 100 })
       .then((res) => {
-        setBooks((res.data || []).map(withMockFields));
+        setBooks(res.data || []);
         setStatus('ready');
       })
       .catch((err) => { console.error(err); setStatus('error'); });

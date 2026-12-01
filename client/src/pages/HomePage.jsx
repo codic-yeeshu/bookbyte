@@ -4,7 +4,6 @@ import { ArrowRight } from 'lucide-react';
 import { getAllBooks } from '../api/books';
 import { getGenres } from '../api/genres';
 import { getLandingCuration } from '../api/curation';
-import { withMockFields } from '../mocks/bookExtras';
 import { useAuth } from '../hooks/useAuth';
 import { useBag } from '../hooks/useBag';
 import BookCover from '../components/BookCover';
@@ -119,7 +118,9 @@ const Shelf = ({ books, loading, error }) => (
                   <span className="text-xs text-muted italic lg:text-[13px]">{book.author}</span>
                   <div className="mt-1 flex items-baseline justify-between lg:mt-1.5">
                     <span className="font-heading text-lg tabular-nums lg:text-xl">₹{book.price}</span>
-                    <span className="hidden text-xs text-accent lg:inline">★ {book.ratingAverage.toFixed(1)}</span>
+                    {book.ratingAverage > 0 && (
+                      <span className="hidden text-xs text-accent lg:inline">★ {book.ratingAverage.toFixed(1)}</span>
+                    )}
                   </div>
                 </div>
               </Link>
@@ -247,9 +248,8 @@ const HomePage = () => {
   const [curation, setCuration] = useState(null);
 
   useEffect(() => {
-    // TODO(#10): ask for ?sort=new&limit=6 once the book list is paginated.
-    getAllBooks()
-      .then((res) => setBooks((res.data || []).map(withMockFields)))
+    getAllBooks({ sort: 'new', limit: SHELF_SIZE })
+      .then((res) => setBooks(res.data || []))
       .catch((err) => { console.error(err); setError(true); })
       .finally(() => setLoading(false));
     getGenres().then((res) => setGenres(res.data));

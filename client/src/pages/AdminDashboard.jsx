@@ -35,7 +35,7 @@ const AdminDashboard = () => {
     setError('');
     try {
       if (activeTab === 'books') {
-        const response = await getAllBooks();
+        const response = await getAllBooks({ limit: 100 });
         setBooks(response.data || response || []);
       } else if (activeTab === 'orders') {
         const response = await getAllOrders();

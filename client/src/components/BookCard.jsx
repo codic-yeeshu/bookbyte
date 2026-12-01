@@ -10,7 +10,8 @@ import BookCover from './BookCover';
 const BookCard = ({ book }) => {
   const { addToBag, isInBag } = useBag();
   const { isFavourite, toggleFavourite } = useFavourites();
-  const { _id, title, author, price, genre } = book;
+  const { _id, title, author, price, genre, genres } = book;
+  const primaryGenre = genre || (genres?.[0] ? genres[0].replace(/-/g, ' ') : '');
   const saved = isFavourite(_id);
   const inBag = isInBag(_id);
 
@@ -31,7 +32,7 @@ const BookCard = ({ book }) => {
         </button>
       </div>
       <div className="flex flex-col gap-0.5">
-        {genre && <span className="text-[11px] tracking-[.12em] text-accent-ink uppercase">{genre}</span>}
+        {primaryGenre && <span className="text-[11px] tracking-[.12em] text-accent-ink uppercase">{primaryGenre}</span>}
         <Link to={`/book/${_id}`} className="line-clamp-2 font-heading text-lg leading-[1.15] font-semibold text-ink no-underline lg:text-[21px]">
           {title}
         </Link>

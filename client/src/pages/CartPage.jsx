@@ -5,7 +5,6 @@ import { X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { getUserCart, removeBookFromCart } from '../api/cart';
 import { applyPromo } from '../api/promo';
-import { withMockFields } from '../mocks/bookExtras';
 import { useAuth } from '../hooks/useAuth';
 import { useMobileChrome } from '../context/MobileChromeContext';
 import BookCover from '../components/BookCover';
@@ -67,7 +66,7 @@ const CartPage = () => {
     setStatus('loading');
     getUserCart()
       .then((res) => {
-        setBooks((res.data || []).map(withMockFields));
+        setBooks(res.data || []);
         setStatus('ready');
       })
       .catch((err) => {
@@ -236,9 +235,11 @@ const CartPage = () => {
                         </button>
                       </div>
                       <span className="text-[13px] text-muted italic lg:text-sm">
-                        {book.author}<span className="lg:hidden"> · {book.format}</span>
+                        {book.author}{book.format && <span className="lg:hidden"> · {book.format}</span>}
                       </span>
-                      <span className="mt-1 hidden text-xs text-muted lg:inline">{book.format} · In stock</span>
+                      <span className="mt-1 hidden text-xs text-muted lg:inline">
+                        {book.format ? `${book.format} · ` : ''}{book.stock === 0 ? 'Out of stock' : 'In stock'}
+                      </span>
                       <div className="mt-2.5 flex items-center justify-between lg:hidden">
                         <QtyStepper value={qty} onChange={(v) => updateLine(book._id, { qty: v })} className="[&_.btn-icon]:size-10" />
                         <span className="font-heading text-[21px] tabular-nums">{lineTotal}</span>

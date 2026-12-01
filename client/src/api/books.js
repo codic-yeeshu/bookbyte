@@ -21,8 +21,18 @@ export const deleteBook = async (bookId) => {
 };
 
 // Common APIs
-export const getAllBooks = async () => {
-  const response = await api.get('/book/get-all-books');
+export const getAllBooks = async (params = {}) => {
+  const search = new URLSearchParams();
+  Object.entries(params).forEach(([key, value]) => {
+    if (value === undefined || value === null || value === '') return;
+    if (Array.isArray(value)) {
+      value.filter(Boolean).forEach((v) => search.append(key, String(v)));
+    } else {
+      search.set(key, String(value));
+    }
+  });
+  const query = search.toString();
+  const response = await api.get(query ? `/book/get-all-books?${query}` : '/book/get-all-books');
   return response.data;
 };
 

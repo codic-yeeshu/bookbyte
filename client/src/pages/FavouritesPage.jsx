@@ -4,7 +4,6 @@ import { Heart } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { getFavouriteBooks, removeBookFromFavourite } from '../api/favourite';
 import { addBookToCart } from '../api/cart';
-import { withMockFields } from '../mocks/bookExtras';
 import { withFavouriteExtras } from '../mocks/favourites';
 import { useAuth } from '../hooks/useAuth';
 import BookCover from '../components/BookCover';
@@ -40,7 +39,11 @@ const FavouriteRow = ({ book, inBag, onRemove, onMove }) => (
   <div className="grid grid-cols-[76px_1fr] gap-4 border-b border-divider py-[18px] lg:grid-cols-[110px_1fr_auto] lg:items-center lg:gap-6 lg:py-6">
     <Link to={`/book/${book._id}`} aria-label={book.title}><BookCover book={book} /></Link>
     <div className="flex flex-col gap-[3px] lg:gap-1">
-      <span className="text-[10px] tracking-[.12em] text-accent-ink uppercase lg:text-[11px]">{book.genre}</span>
+      {(book.genre || book.genres?.[0]) && (
+        <span className="text-[10px] tracking-[.12em] text-accent-ink uppercase lg:text-[11px]">
+          {book.genre || book.genres[0].replace(/-/g, ' ')}
+        </span>
+      )}
       <Link to={`/book/${book._id}`} className="font-heading text-[21px] leading-[1.1] font-semibold text-ink no-underline lg:text-[26px]">{book.title}</Link>
       <span className="text-[13px] text-muted italic lg:text-sm">{book.author}</span>
       <span className="mt-1.5 hidden text-xs text-muted lg:inline">
@@ -88,7 +91,7 @@ const FavouritesPage = () => {
     setStatus('loading');
     getFavouriteBooks()
       .then((res) => {
-        setBooks((res.data || []).map(withMockFields).map(withFavouriteExtras));
+        setBooks((res.data || []).map(withFavouriteExtras));
         setStatus('ready');
       })
       .catch((err) => {
