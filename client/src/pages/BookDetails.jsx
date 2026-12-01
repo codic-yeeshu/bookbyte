@@ -5,7 +5,7 @@ import { Heart, RotateCcw, Truck } from 'lucide-react';
 import { getBookById } from '../api/books';
 import { getBookReviews } from '../api/reviews';
 import { getAlsoShelved } from '../api/recommendations';
-import { withMockFields } from '../mocks/bookExtras';
+import { GENRES } from '../mocks/genres';
 import { authorBio } from '../mocks/authors';
 import { useBag } from '../hooks/useBag';
 import { useFavourites } from '../hooks/useFavourites';
@@ -36,16 +36,20 @@ const ReviewCard = ({ review }) => (
   </div>
 );
 
+const FORMAT_LABELS = { paperback: 'Paperback', hardcover: 'Hardcover', ebook: 'eBook', audiobook: 'Audiobook' };
+const genreName = (slug) => GENRES.find((g) => g.slug === slug)?.name || (slug ? slug.replace(/-/g, ' ') : '');
+
 const Specs = ({ book }) => {
-  // TODO(#10): publisher / year / ISBN / dimensions are mocked.
   const rows = [
     ['Publisher', book.publisher],
     ['Published', book.publishedYear],
+    ['Edition year', book.editionYear],
     ['Pages', book.pages],
     ['Language', book.language],
-    ['ISBN-13', book.isbn13],
+    ['ISBN-13', book.isbn13 || book.isbn],
     ['Dimensions', book.dimensions],
-  ];
+    ['Availability', book.stock === 0 ? 'Out of stock' : book.stock > 0 ? `${book.stock} in stock` : null],
+  ].filter(([, v]) => v !== undefined && v !== null && v !== '');
   return (
     <table className="w-full border-collapse text-sm">
       <tbody>
@@ -115,7 +119,7 @@ const BookDetails = () => {
   const { addToBag } = useBag();
   const { isFavourite, toggleFavourite } = useFavourites();
 
-  useMobileChrome({ back: true, title: book?.genre ?? '', hideTabbar: true });
+  useMobileChrome({ back: true, title: genreName(book?.genres?.[0]), hideTabbar: true });
 
   useEffect(() => {
     let cancelled = false;
@@ -127,7 +131,7 @@ const BookDetails = () => {
     getBookById(id)
       .then((res) => {
         if (cancelled) return;
-        const b = withMockFields(res.data);
+        const b = res.data;
         setBook(b);
         setStatus('ready');
         getBookReviews(b).then((r) => !cancelled && setReviews(r));
@@ -162,8 +166,14 @@ const BookDetails = () => {
     );
   }
 
-  const { _id, title, author, genre, genreSlug, language, editions } = book;
-  const selected = editions[edition];
+  const { _id, title, subtitle, author, language, tags = [] } = book;
+  const genreSlug = book.genres?.[0];
+  const genre = genreName(genreSlug);
+  const editions = book.editions?.length
+    ? book.editions
+    : [{ format: FORMAT_LABELS[book.format] || 'Standard', price: book.price, note: book.pages ? `${book.pages} pages` : '' }];
+  const selected = editions[edition] || editions[0];
+  const outOfStock = book.stock === 0;
   const lineTotal = (selected.price * qty).toLocaleString('en-IN');
   const saved = isFavourite(_id);
   const reviewTotal = reviews?.total ?? 0;
@@ -188,7 +198,11 @@ const BookDetails = () => {
     <div className="pb-[calc(84px+env(safe-area-inset-bottom))] lg:pb-0">
       <nav aria-label="Breadcrumb" className="page hidden gap-2 pt-[22px] text-[13px] text-muted lg:flex">
         <Link to="/discover" className="text-muted no-underline hover:text-accent">Discover</Link><span>/</span>
-        <Link to={`/discover?genre=${genreSlug}`} className="text-muted no-underline hover:text-accent">{genre}</Link><span>/</span>
+        {genreSlug && (
+          <>
+            <Link to={`/discover?genre=${genreSlug}`} className="text-muted no-underline hover:text-accent">{genre}</Link><span>/</span>
+          </>
+        )}
         <span className="text-ink">{title}</span>
       </nav>
 
@@ -213,12 +227,14 @@ const BookDetails = () => {
 
         {/* Buy box */}
         <div className="flex flex-col gap-[18px] px-5 pt-6 lg:gap-[22px] lg:px-0 lg:pt-2">
-          <div className="flex gap-2">
-            <span className="tag tag-accent">{genre}</span>
+          <div className="flex flex-wrap gap-2">
+            {genre && <span className="tag tag-accent">{genre}</span>}
             <span className="tag tag-neutral">{language}</span>
+            {tags.map((t) => <span key={t} className="tag tag-outline">{t}</span>)}
           </div>
           <div className="flex flex-col gap-2">
             <h1 className="m-0 text-[48px] leading-[.95] font-normal tracking-[-0.025em] lg:text-[80px]">{title}</h1>
+            {subtitle && <p className="m-0 font-heading text-lg text-muted lg:text-xl">{subtitle}</p>}
             <span className="font-heading text-xl text-muted italic lg:text-2xl">
               by{' '}
               <Link to={`/discover?q=${encodeURIComponent(author)}`} className="border-b border-accent text-ink no-underline">{author}</Link>
@@ -245,11 +261,10 @@ const BookDetails = () => {
           </div>
           <div className="flex flex-col gap-2">
             <span className="eyebrow hidden lg:inline">Edition</span>
-            {/* TODO(#10): editions are mocked from the book's single price. */}
             <div role="radiogroup" aria-label="Edition" className="-mx-5 flex gap-2.5 overflow-x-auto px-5 [scrollbar-width:none] lg:mx-0 lg:grid lg:grid-cols-3 lg:px-0">
               {editions.map((e, i) => (
                 <button
-                  key={e.format}
+                  key={`${e.format}-${i}`}
                   type="button"
                   role="radio"
                   aria-checked={i === edition}
@@ -261,7 +276,7 @@ const BookDetails = () => {
                 >
                   <span className="font-heading text-lg font-semibold">{e.format}</span>
                   <span className="text-xs text-muted tabular-nums">
-                    ₹{e.price}<span className="hidden lg:inline"> · {e.note}</span>
+                    ₹{e.price}{e.note && <span className="hidden lg:inline"> · {e.note}</span>}
                   </span>
                 </button>
               ))}
@@ -269,8 +284,8 @@ const BookDetails = () => {
           </div>
           <div className="hidden items-stretch gap-3 lg:flex">
             <QtyStepper value={qty} onChange={setQty} />
-            <button type="button" onClick={handleAdd} className="btn btn-primary flex-1 p-[13px] text-[17px]">
-              Add to bag — ₹{lineTotal}
+            <button type="button" onClick={handleAdd} disabled={outOfStock} className="btn btn-primary flex-1 p-[13px] text-[17px]">
+              {outOfStock ? 'Out of stock' : `Add to bag — ₹${lineTotal}`}
             </button>
             {favButton('h-auto w-[50px]')}
           </div>
@@ -344,7 +359,9 @@ const BookDetails = () => {
       <div className="fixed inset-x-0 bottom-0 z-40 flex items-stretch gap-2.5 border-t border-divider bg-bg px-5 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))] lg:hidden">
         {favButton('size-12')}
         <QtyStepper value={qty} onChange={setQty} />
-        <button type="button" onClick={handleAdd} className="btn btn-primary flex-1 text-base">Add · ₹{lineTotal}</button>
+        <button type="button" onClick={handleAdd} disabled={outOfStock} className="btn btn-primary flex-1 text-base">
+          {outOfStock ? 'Out of stock' : `Add · ₹${lineTotal}`}
+        </button>
       </div>
     </div>
   );

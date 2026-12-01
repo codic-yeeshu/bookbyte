@@ -86,7 +86,7 @@ const DiscoverFilters = ({ filters, facets, priceBounds, onChange, sheet = false
                   {on && <Check size={sheet ? 14 : 11} strokeWidth={2} />}
                 </span>
                 <span className="flex-1">{name}</span>
-                <span className="text-xs text-muted tabular-nums">{count}</span>
+                {count !== undefined && <span className="text-xs text-muted tabular-nums">{count}</span>}
               </label>
             );
           })}

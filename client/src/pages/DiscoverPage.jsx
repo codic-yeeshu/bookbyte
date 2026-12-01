@@ -1,20 +1,19 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { clsx } from 'clsx';
 import { Search, SlidersHorizontal, X } from 'lucide-react';
 import { getAllBooks } from '../api/books';
-import { withMockFields } from '../mocks/bookExtras';
 import { GENRES } from '../mocks/genres';
 import { DESKTOP, useMediaQuery } from '../hooks/useMediaQuery';
 import BookCard from '../components/BookCard';
 import DiscoverFilters from '../components/DiscoverFilters';
 
 // Mockups 1c (desktop), 2b (mobile) and 2l (filter sheet).
-// TODO(#10): search / filter / sort / paginate run in the browser over every book
-// until the book list endpoint supports them; then send these params to the API instead.
 
 const PAGE_SIZE = 12;
 const MOBILE_STEP = 8;
+const PRICE_BOUNDS = { min: 0, max: 2000 };
+const GENRE_FACETS = GENRES.map(({ name, slug }) => ({ name, slug }));
 
 const SUGGESTIONS = [
   { label: 'Brontë sisters', set: { q: 'Brontë' } },
@@ -27,56 +26,25 @@ const SUGGESTIONS = [
 const SORTS = [
   { label: 'Relevance', value: 'relevance' },
   { label: 'Newest', value: 'new' },
-  { label: 'Price', value: 'price' },
+  { label: 'Price', value: 'price-asc' },
 ];
 
 const FILTER_KEYS = ['genre', 'format', 'min', 'max', 'rating'];
 
 const numberParam = (value) => (value === null || value === '' ? null : Number(value));
 
-const readParams = (params) => ({
-  q: params.get('q') || '',
-  genres: (params.get('genre') || '').split(',').filter(Boolean),
-  format: params.get('format') || '',
-  min: numberParam(params.get('min')),
-  max: numberParam(params.get('max')),
-  rating: numberParam(params.get('rating')),
-  sort: params.get('sort') || 'relevance',
-  page: Math.max(1, Number(params.get('page')) || 1),
-});
-
-const matchesFormat = (book, format) => {
-  if (format === 'print') return book.format !== 'eBook';
-  if (format === 'ebook') return book.format === 'eBook';
-  return true;
-};
-
-const relevance = (book, q) => {
-  const title = book.title.toLowerCase();
-  if (title.startsWith(q)) return 3;
-  if (title.includes(q)) return 2;
-  return book.author.toLowerCase().includes(q) ? 1 : 0;
-};
-
-// Everything except the genre filter — so genre counts reflect the other filters.
-const filterBooks = (books, f, { skipGenre = false } = {}) => {
-  const q = f.q.trim().toLowerCase();
-  return books.filter((b) =>
-    (!q || relevance(b, q) > 0) &&
-    (skipGenre || !f.genres.length || f.genres.includes(b.genreSlug)) &&
-    matchesFormat(b, f.format) &&
-    (f.min === null || b.price >= f.min) &&
-    (f.max === null || b.price <= f.max) &&
-    (f.rating === null || b.ratingAverage >= f.rating)
-  );
-};
-
-const sortBooks = (books, sort, q) => {
-  const list = [...books];
-  if (sort === 'new') return list.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-  if (sort === 'price') return list.sort((a, b) => a.price - b.price);
-  const query = q.trim().toLowerCase();
-  return query ? list.sort((a, b) => relevance(b, query) - relevance(a, query)) : list;
+const readParams = (params) => {
+  const rawSort = params.get('sort') || 'relevance';
+  return {
+    q: params.get('q') || '',
+    genres: (params.get('genre') || '').split(',').filter(Boolean),
+    format: params.get('format') || '',
+    min: numberParam(params.get('min')),
+    max: numberParam(params.get('max')),
+    rating: numberParam(params.get('rating')),
+    sort: rawSort === 'price' ? 'price-asc' : rawSort,
+    page: Math.max(1, Number(params.get('page')) || 1),
+  };
 };
 
 const pageNumbers = (current, total) => {
@@ -149,38 +117,52 @@ const DiscoverPage = () => {
   const resultsRef = useRef(null);
 
   const [books, setBooks] = useState([]);
+  const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [visible, setVisible] = useState(MOBILE_STEP);
 
-  useEffect(() => {
-    getAllBooks()
-      .then((res) => setBooks((res.data || []).map(withMockFields)))
-      .catch((err) => { console.error(err); setError(true); })
-      .finally(() => setLoading(false));
-  }, []);
-
-  const filterKey = params.toString().replace(/(^|&)page=\d+/, '');
+  const paramsKey = params.toString();
+  const filterKey = paramsKey.replace(/(^|&)page=\d+/, '');
   useEffect(() => setVisible(MOBILE_STEP), [filterKey]);
 
-  const priceBounds = useMemo(() => {
-    if (!books.length) return { min: 0, max: 1000 };
-    const prices = books.map((b) => b.price);
-    return { min: Math.floor(Math.min(...prices) / 10) * 10, max: Math.ceil(Math.max(...prices) / 10) * 10 };
-  }, [books]);
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setError(false);
 
-  const results = useMemo(
-    () => sortBooks(filterBooks(books, filters), filters.sort, filters.q),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [books, params]
-  );
+    const f = readParams(new URLSearchParams(paramsKey));
+    const timer = setTimeout(() => {
+      getAllBooks({
+        q: f.q.trim() || undefined,
+        genre: f.genres.length ? f.genres : undefined,
+        format: f.format || undefined,
+        minPrice: f.min ?? undefined,
+        maxPrice: f.max ?? undefined,
+        minRating: f.rating ?? undefined,
+        sort: f.sort,
+        page: isDesktop ? f.page : 1,
+        limit: isDesktop ? PAGE_SIZE : visible,
+      })
+        .then((res) => {
+          if (cancelled) return;
+          setBooks(res.data || []);
+          setTotal(res.total ?? (res.data || []).length);
+        })
+        .catch((err) => {
+          if (cancelled) return;
+          console.error(err);
+          setError(true);
+        })
+        .finally(() => !cancelled && setLoading(false));
+    }, f.q.trim() ? 200 : 0);
 
-  const facets = useMemo(() => {
-    const pool = filterBooks(books, filters, { skipGenre: true });
-    return GENRES.map((g) => ({ ...g, count: pool.filter((b) => b.genreSlug === g.slug).length }));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [books, params]);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [paramsKey, isDesktop, visible]);
 
   const update = (patch, { keepPage = false } = {}) => {
     const next = new URLSearchParams(params);
@@ -203,9 +185,9 @@ const DiscoverPage = () => {
     (filters.genres.length ? 1 : 0) + (filters.format ? 1 : 0) +
     (filters.min !== null || filters.max !== null ? 1 : 0) + (filters.rating !== null ? 1 : 0);
 
-  const totalPages = Math.max(1, Math.ceil(results.length / PAGE_SIZE));
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const page = Math.min(filters.page, totalPages);
-  const shown = isDesktop ? results.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE) : results.slice(0, visible);
+  const shown = books;
 
   const goToPage = (p) => {
     update({ page: p === 1 ? null : p }, { keepPage: true });
@@ -220,7 +202,7 @@ const DiscoverPage = () => {
   const sortLabel = SORTS.find((s) => s.value === filters.sort)?.label ?? 'Relevance';
 
   const filterPanel = (sheet) => (
-    <DiscoverFilters filters={filters} facets={facets} priceBounds={priceBounds} onChange={updateFilters} sheet={sheet} />
+    <DiscoverFilters filters={filters} facets={GENRE_FACETS} priceBounds={PRICE_BOUNDS} onChange={updateFilters} sheet={sheet} />
   );
 
   return (
@@ -270,7 +252,7 @@ const DiscoverPage = () => {
           Filters{activeFilterCount ? ` · ${activeFilterCount}` : ''}
         </button>
         <button type="button" onClick={cycleSort} className="text-sm text-accent">Sort: {sortLabel}</button>
-        <span className="ml-auto text-sm text-muted tabular-nums">{results.length}</span>
+        <span className="ml-auto text-sm text-muted tabular-nums">{total}</span>
       </div>
 
       <div ref={resultsRef} className="scroll-mt-6 lg:grid lg:grid-cols-[232px_1fr] lg:gap-12 lg:pt-3">
@@ -285,7 +267,7 @@ const DiscoverPage = () => {
         <div className="flex flex-col gap-7 pt-6 lg:pt-0">
           <div className="hidden items-center justify-between border-b border-divider pb-2.5 lg:flex">
             <span className="text-sm text-muted">
-              <span className="text-ink tabular-nums">{results.length}</span> {results.length === 1 ? 'book' : 'books'}
+              <span className="text-ink tabular-nums">{total}</span> {total === 1 ? 'book' : 'books'}
               {filters.q && <> for <em className="text-ink">“{filters.q}”</em></>}
             </span>
             <div className="flex items-center gap-2.5">
@@ -314,7 +296,7 @@ const DiscoverPage = () => {
                 <div key={i} className="aspect-[2/3] animate-pulse rounded-[2px_4px_4px_2px] bg-surface" />
               ))}
             </div>
-          ) : results.length === 0 ? (
+          ) : total === 0 ? (
             <div className="flex flex-col items-start gap-3 py-10">
               <p className="m-0 font-heading text-[28px] leading-tight">Nothing on the shelves matches that.</p>
               <p className="m-0 text-muted">Try a different search or loosen the filters.</p>
@@ -329,9 +311,9 @@ const DiscoverPage = () => {
               </div>
               {isDesktop
                 ? totalPages > 1 && <Pagination page={page} totalPages={totalPages} onPage={goToPage} />
-                : visible < results.length && (
+                : shown.length < total && (
                     <button type="button" onClick={() => setVisible((v) => v + MOBILE_STEP)} className="btn btn-secondary btn-block min-h-11">
-                      Show more · {shown.length} of {results.length}
+                      Show more · {shown.length} of {total}
                     </button>
                   )}
             </>
@@ -340,7 +322,7 @@ const DiscoverPage = () => {
       </div>
 
       {sheetOpen && (
-        <FilterSheet count={results.length} onClose={() => setSheetOpen(false)} onClear={clearFilters}>
+        <FilterSheet count={total} onClose={() => setSheetOpen(false)} onClear={clearFilters}>
           {filterPanel(true)}
         </FilterSheet>
       )}

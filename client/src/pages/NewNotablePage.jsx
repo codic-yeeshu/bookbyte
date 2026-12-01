@@ -120,8 +120,7 @@ const NewNotablePage = () => {
 
   useEffect(() => {
     getNewAndNotable().then((res) => setData(res.data));
-    // TODO(#10): ask for ?sort=new&limit=12 once the list is paginated.
-    getAllBooks()
+    getAllBooks({ sort: 'new', limit: ARRIVALS.month })
       .then((res) => { setBooks(res.data || []); setBooksStatus('ready'); })
       .catch((err) => { console.error(err); setBooksStatus('error'); });
   }, []);

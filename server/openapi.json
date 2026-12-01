@@ -29,16 +29,54 @@
       }
     },
     "schemas": {
+      "BookEdition": {
+        "type": "object",
+        "required": ["format", "price"],
+        "properties": {
+          "format": { "type": "string", "example": "Hardcover" },
+          "price": { "type": "number", "minimum": 0, "example": 299 },
+          "note": { "type": "string", "example": "Cloth, ribbon" }
+        }
+      },
       "BookInput": {
         "type": "object",
         "required": ["url", "title", "author", "price", "desc", "language"],
         "properties": {
           "url": { "type": "string", "example": "https://example.com/cover.jpg" },
           "title": { "type": "string", "example": "The Great Gatsby" },
+          "subtitle": { "type": "string", "example": "An American Classic" },
           "author": { "type": "string", "example": "F. Scott Fitzgerald" },
-          "price": { "type": "number", "example": 299 },
+          "price": { "type": "number", "minimum": 0, "example": 299 },
+          "mrp": { "type": "number", "minimum": 0, "example": 399 },
           "desc": { "type": "string", "example": "A classic novel set in the 1920s." },
-          "language": { "type": "string", "example": "English" }
+          "language": { "type": "string", "example": "English" },
+          "genres": {
+            "type": "array",
+            "items": { "type": "string" },
+            "example": ["classics", "literary-fiction"]
+          },
+          "format": {
+            "type": "string",
+            "enum": ["paperback", "hardcover", "ebook", "audiobook"],
+            "example": "paperback"
+          },
+          "editions": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/BookEdition" }
+          },
+          "pages": { "type": "integer", "minimum": 1, "example": 218 },
+          "stock": { "type": "integer", "minimum": 0, "example": 12 },
+          "publisher": { "type": "string", "example": "Penguin" },
+          "publishedYear": { "type": "integer", "example": 1925 },
+          "editionYear": { "type": "integer", "example": 2021 },
+          "isbn": { "type": "string", "example": "0141182636" },
+          "isbn13": { "type": "string", "example": "978-0-14-118263-6" },
+          "dimensions": { "type": "string", "example": "13 × 20 cm" },
+          "tags": {
+            "type": "array",
+            "items": { "type": "string" },
+            "example": ["Jazz Age", "Classic"]
+          }
         }
       },
       "Book": {
@@ -47,6 +85,8 @@
             "type": "object",
             "properties": {
               "_id": { "type": "string", "example": "6766d4a42905a337db407214" },
+              "ratingAverage": { "type": "number", "minimum": 0, "maximum": 5, "example": 4.6 },
+              "ratingCount": { "type": "integer", "minimum": 0, "example": 128 },
               "createdAt": { "type": "string", "format": "date-time" },
               "updatedAt": { "type": "string", "format": "date-time" }
             }
@@ -296,22 +336,39 @@
     "/api/book/get-all-books": {
       "get": {
         "tags": ["Books"],
-        "summary": "List all books (newest first)",
+        "summary": "Search, filter, sort, and paginate books",
+        "parameters": [
+          { "name": "q", "in": "query", "schema": { "type": "string" }, "description": "Full-text search on title, author, and description" },
+          { "name": "genre", "in": "query", "schema": { "type": "string" }, "description": "Genre slug (repeatable or comma-separated)" },
+          { "name": "format", "in": "query", "schema": { "type": "string", "enum": ["paperback", "hardcover", "ebook", "audiobook", "print"] } },
+          { "name": "language", "in": "query", "schema": { "type": "string" } },
+          { "name": "minPrice", "in": "query", "schema": { "type": "number", "minimum": 0 } },
+          { "name": "maxPrice", "in": "query", "schema": { "type": "number", "minimum": 0 } },
+          { "name": "minRating", "in": "query", "schema": { "type": "number", "minimum": 0, "maximum": 5 } },
+          { "name": "inStock", "in": "query", "schema": { "type": "boolean" }, "description": "Set true to return only books with stock > 0" },
+          { "name": "sort", "in": "query", "schema": { "type": "string", "enum": ["new", "price-asc", "price-desc", "rating", "relevance"] } },
+          { "name": "page", "in": "query", "schema": { "type": "integer", "minimum": 1, "default": 1 } },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 24 } }
+        ],
         "responses": {
           "200": {
-            "description": "All books",
+            "description": "Paginated books",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "properties": {
                     "status": { "type": "string", "example": "Success" },
-                    "data": { "type": "array", "items": { "$ref": "#/components/schemas/Book" } }
+                    "data": { "type": "array", "items": { "$ref": "#/components/schemas/Book" } },
+                    "page": { "type": "integer", "example": 1 },
+                    "limit": { "type": "integer", "example": 24 },
+                    "total": { "type": "integer", "example": 42 }
                   }
                 }
               }
             }
-          }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" }
         }
       }
     },
