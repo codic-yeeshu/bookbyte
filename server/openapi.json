@@ -17,6 +17,7 @@
     { "name": "Books" },
     { "name": "Genres" },
     { "name": "Curation" },
+    { "name": "Reviews" },
     { "name": "Cart" },
     { "name": "Favourites" },
     { "name": "Orders" },
@@ -214,6 +215,26 @@
           "title": { "type": "string", "example": "Autumn list" },
           "number": { "type": "integer", "example": 14 },
           "activeFrom": { "type": "string", "format": "date-time" }
+        }
+      },
+      "ReviewInput": {
+        "type": "object",
+        "required": ["rating"],
+        "properties": {
+          "rating": { "type": "integer", "minimum": 1, "maximum": 5, "example": 5 },
+          "quote": { "type": "string", "maxLength": 500, "example": "Took me a month and I miss it already." }
+        }
+      },
+      "Review": {
+        "type": "object",
+        "properties": {
+          "_id": { "type": "string" },
+          "rating": { "type": "integer", "minimum": 1, "maximum": 5, "example": 5 },
+          "quote": { "type": "string" },
+          "author": { "type": "string", "example": "meera" },
+          "userId": { "type": "string" },
+          "verifiedBuyer": { "type": "boolean" },
+          "createdAt": { "type": "string", "format": "date-time" }
         }
       },
       "MessageResponse": {
@@ -1389,6 +1410,164 @@
                   "properties": {
                     "status": { "type": "string", "example": "Success" },
                     "message": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/book/{id}/reviews": {
+      "get": {
+        "tags": ["Reviews"],
+        "summary": "List reviews and rating summary for a book",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" }, "description": "MongoDB ObjectId of the book" },
+          { "name": "page", "in": "query", "schema": { "type": "integer", "minimum": 1, "default": 1 } },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 50, "default": 10 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated reviews and rating stats",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "string", "example": "Success" },
+                    "data": { "type": "array", "items": { "$ref": "#/components/schemas/Review" } },
+                    "page": { "type": "integer", "example": 1 },
+                    "limit": { "type": "integer", "example": 10 },
+                    "total": { "type": "integer", "example": 12 },
+                    "ratingAverage": { "type": "number", "example": 4.6 },
+                    "ratingCount": { "type": "integer", "example": 12 }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "post": {
+        "tags": ["Reviews"],
+        "summary": "Create a review for a book (one per user)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" }, "description": "MongoDB ObjectId of the book" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/ReviewInput" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Review created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "string", "example": "Success" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/Review" },
+                    "ratingAverage": { "type": "number" },
+                    "ratingCount": { "type": "integer" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": {
+            "description": "User has already reviewed this book",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/MessageResponse" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/review/{id}": {
+      "put": {
+        "tags": ["Reviews"],
+        "summary": "Update a review (author or admin)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" }, "description": "MongoDB ObjectId of the review" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "rating": { "type": "integer", "minimum": 1, "maximum": 5 },
+                  "quote": { "type": "string", "maxLength": 500 }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Review updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "string", "example": "Success" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/Review" },
+                    "ratingAverage": { "type": "number" },
+                    "ratingCount": { "type": "integer" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "delete": {
+        "tags": ["Reviews"],
+        "summary": "Delete a review (author or admin)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" }, "description": "MongoDB ObjectId of the review" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Review deleted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "string", "example": "Success" },
+                    "message": { "type": "string" },
+                    "ratingAverage": { "type": "number" },
+                    "ratingCount": { "type": "integer" }
                   }
                 }
               }

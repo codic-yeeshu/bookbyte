@@ -9,6 +9,7 @@ const {
   getBookById,
 } = require("../controllers/book");
 const { authenticateToken } = require("../middlewares/userAuth");
+const { getBookReviews, createReview } = require("../controllers/review");
 
 // add book --admin
 bookRouter.post("/add-book", authenticateToken, addBook);
@@ -30,4 +31,9 @@ bookRouter.get("/get-random-books", getRandomBooks);
 
 // get book by id
 bookRouter.get("/get-book-by-id/:bookid", getBookById);
+
+// book reviews
+bookRouter.get("/:id/reviews", getBookReviews);
+bookRouter.post("/:id/reviews", authenticateToken, createReview);
+
 module.exports = { bookRouter };

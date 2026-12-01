@@ -30,7 +30,7 @@ const ReviewCard = ({ review }) => (
       <span className="tracking-[2px] text-accent">{stars(review.rating)}</span>
       <span className="hidden text-[11px] text-muted lg:inline">{formatMonth(review.createdAt)}</span>
     </div>
-    <p className="m-0 font-heading text-lg leading-[1.3] italic lg:text-[22px]">“{review.quote}”</p>
+    {review.quote && <p className="m-0 font-heading text-lg leading-[1.3] italic lg:text-[22px]">“{review.quote}”</p>}
     <span className="text-xs text-muted lg:text-[13px]">— {review.author}{review.verifiedBuyer && ', verified buyer'}</span>
   </div>
 );
@@ -123,6 +123,8 @@ const BookDetails = () => {
   useEffect(() => {
     let cancelled = false;
     setStatus('loading');
+    setReviews(null);
+    setAlsoShelved([]);
     setEdition(0);
     setQty(1);
     setTab(0);
@@ -133,8 +135,8 @@ const BookDetails = () => {
         const b = res.data;
         setBook(b);
         setStatus('ready');
-        getBookReviews(b).then((r) => !cancelled && setReviews(r));
-        getAlsoShelved(b).then((r) => !cancelled && setAlsoShelved(r.data));
+        getBookReviews(b).then((r) => !cancelled && setReviews(r)).catch(() => {});
+        getAlsoShelved(b).then((r) => !cancelled && setAlsoShelved(r.data)).catch(() => {});
       })
       .catch((err) => {
         console.error(err);
@@ -239,7 +241,7 @@ const BookDetails = () => {
               <Link to={`/discover?q=${encodeURIComponent(author)}`} className="border-b border-accent text-ink no-underline">{author}</Link>
             </span>
           </div>
-          {reviews && (
+          {reviews && reviews.ratingCount > 0 && (
             <div className="flex items-center gap-3.5 text-sm">
               <span className="tracking-[2px] text-accent">{stars(reviews.ratingAverage)}</span>
               <span className="tabular-nums">{reviews.ratingAverage.toFixed(1)}</span>
@@ -323,7 +325,7 @@ const BookDetails = () => {
               <Synopsis text={book.desc} />
               <Specs book={book} />
             </div>
-            {reviews && (
+            {reviews && reviews.data.length > 0 && (
               <div className="flex flex-col gap-3.5">
                 <div className="flex items-baseline justify-between lg:hidden">
                   <h2 className="m-0 text-[30px] font-normal">Reviews</h2>
@@ -336,11 +338,14 @@ const BookDetails = () => {
             )}
           </>
         )}
-        {tab === 1 && reviews && (
-          // TODO(#13): reviews are sample data.
-          <div className="grid gap-3.5 lg:grid-cols-2 lg:gap-7">
-            {reviews.data.map((r) => <ReviewCard key={r._id} review={r} />)}
-          </div>
+        {tab === 1 && (
+          reviews?.data?.length > 0 ? (
+            <div className="grid gap-3.5 lg:grid-cols-2 lg:gap-7">
+              {reviews.data.map((r) => <ReviewCard key={r._id} review={r} />)}
+            </div>
+          ) : (
+            <p className="m-0 text-muted italic">No reviews yet.</p>
+          )
         )}
         {tab === 2 && (
           // TODO(#16): placeholder until author profiles exist.
