@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { clsx } from 'clsx';
 import { Search, SlidersHorizontal, X } from 'lucide-react';
 import { getAllBooks } from '../api/books';
-import { GENRES } from '../mocks/genres';
+import { getGenres } from '../api/genres';
 import { DESKTOP, useMediaQuery } from '../hooks/useMediaQuery';
 import BookCard from '../components/BookCard';
 import DiscoverFilters from '../components/DiscoverFilters';
@@ -13,7 +13,6 @@ import DiscoverFilters from '../components/DiscoverFilters';
 const PAGE_SIZE = 12;
 const MOBILE_STEP = 8;
 const PRICE_BOUNDS = { min: 0, max: 2000 };
-const GENRE_FACETS = GENRES.map(({ name, slug }) => ({ name, slug }));
 
 const SUGGESTIONS = [
   { label: 'Brontë sisters', set: { q: 'Brontë' } },
@@ -118,10 +117,15 @@ const DiscoverPage = () => {
 
   const [books, setBooks] = useState([]);
   const [total, setTotal] = useState(0);
+  const [facets, setFacets] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [visible, setVisible] = useState(MOBILE_STEP);
+
+  useEffect(() => {
+    getGenres().then((res) => setFacets(res.data || [])).catch(() => {});
+  }, []);
 
   const paramsKey = params.toString();
   const filterKey = paramsKey.replace(/(^|&)page=\d+/, '');
@@ -202,7 +206,7 @@ const DiscoverPage = () => {
   const sortLabel = SORTS.find((s) => s.value === filters.sort)?.label ?? 'Relevance';
 
   const filterPanel = (sheet) => (
-    <DiscoverFilters filters={filters} facets={GENRE_FACETS} priceBounds={PRICE_BOUNDS} onChange={updateFilters} sheet={sheet} />
+    <DiscoverFilters filters={filters} facets={facets} priceBounds={PRICE_BOUNDS} onChange={updateFilters} sheet={sheet} />
   );
 
   return (

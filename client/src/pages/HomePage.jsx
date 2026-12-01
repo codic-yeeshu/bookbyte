@@ -147,7 +147,7 @@ const Genres = ({ genres }) => (
           <span className="font-heading text-sm text-accent tabular-nums lg:text-base">{String(i + 1).padStart(2, '0')}</span>
           <span className="font-heading text-[22px] font-medium lg:text-[26px]">{genre.name}</span>
           <span className="text-xs text-muted tabular-nums">
-            {genre.count.toLocaleString('en-IN')}<span className="hidden lg:inline"> titles</span>
+            {(genre.count ?? 0).toLocaleString('en-IN')}<span className="hidden lg:inline"> titles</span>
           </span>
         </Link>
       ))}
@@ -252,7 +252,7 @@ const HomePage = () => {
       .then((res) => setBooks(res.data || []))
       .catch((err) => { console.error(err); setError(true); })
       .finally(() => setLoading(false));
-    getGenres().then((res) => setGenres(res.data));
+    getGenres().then((res) => setGenres(res.data || [])).catch(() => {});
     getLandingCuration().then((res) => setCuration(res.data));
   }, []);
 
@@ -264,7 +264,7 @@ const HomePage = () => {
       <div className="order-1"><Hero curation={curation} /></div>
       <div className="order-2"><Perks /></div>
       <div className="order-3"><Shelf books={books.slice(0, SHELF_SIZE)} loading={loading} error={error} /></div>
-      <Genres genres={genres} />
+      {genres.length > 0 && <Genres genres={genres} />}
       {curation && <StaffPick pick={curation.staffPick} books={books} />}
       <Finder />
       {!isAuthenticated && <Membership />}

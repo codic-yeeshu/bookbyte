@@ -5,7 +5,6 @@ import { Heart, RotateCcw, Truck } from 'lucide-react';
 import { getBookById } from '../api/books';
 import { getBookReviews } from '../api/reviews';
 import { getAlsoShelved } from '../api/recommendations';
-import { GENRES } from '../mocks/genres';
 import { authorBio } from '../mocks/authors';
 import { useBag } from '../hooks/useBag';
 import { useFavourites } from '../hooks/useFavourites';
@@ -37,7 +36,7 @@ const ReviewCard = ({ review }) => (
 );
 
 const FORMAT_LABELS = { paperback: 'Paperback', hardcover: 'Hardcover', ebook: 'eBook', audiobook: 'Audiobook' };
-const genreName = (slug) => GENRES.find((g) => g.slug === slug)?.name || (slug ? slug.replace(/-/g, ' ') : '');
+const genreName = (slug) => (slug ? slug.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()) : '');
 
 const Specs = ({ book }) => {
   const rows = [

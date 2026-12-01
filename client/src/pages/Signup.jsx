@@ -1,9 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { clsx } from 'clsx';
 import toast from 'react-hot-toast';
 import { signUp } from '../api/auth';
-import { GENRES } from '../mocks/genres';
+import { getGenres } from '../api/genres';
 import AuthLayout from '../layout/AuthLayout';
 import Checkbox from '../components/Checkbox';
 import PasswordInput from '../components/PasswordInput';
@@ -42,9 +42,14 @@ const Signup = () => {
   const navigate = useNavigate();
   const [form, setForm] = useState({ username: '', email: '', password: '', address: '' });
   const [genres, setGenres] = useState([]);
+  const [availableGenres, setAvailableGenres] = useState([]);
   const [agreed, setAgreed] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    getGenres().then((res) => setAvailableGenres(res.data || [])).catch(() => {});
+  }, []);
 
   const set = (key) => (e) => setForm({ ...form, [key]: e.target.value });
   const strength = strengthOf(form.password);
@@ -150,30 +155,32 @@ const Signup = () => {
           <input id="signup-address" className="input min-h-[46px] lg:min-h-9" value={form.address} onChange={set('address')} autoComplete="street-address" required />
         </Field>
 
-        <div className="flex flex-col gap-2.5">
-          <span className="text-sm">
-            Favourite genres <span className="text-muted italic">— optional<span className="hidden lg:inline">, tunes your shelf</span></span>
-          </span>
-          <div className="flex flex-wrap gap-2">
-            {GENRES.map((g) => {
-              const on = genres.includes(g.slug);
-              return (
-                <button
-                  key={g.slug}
-                  type="button"
-                  aria-pressed={on}
-                  onClick={() => toggleGenre(g.slug)}
-                  className={clsx(
-                    'rounded-full border px-3.5 py-[9px] text-sm lg:py-1.5 lg:text-[13px]',
-                    on ? 'border-accent bg-accent/12 text-accent-ink' : 'border-divider text-ink'
-                  )}
-                >
-                  {g.name}
-                </button>
-              );
-            })}
+        {availableGenres.length > 0 && (
+          <div className="flex flex-col gap-2.5">
+            <span className="text-sm">
+              Favourite genres <span className="text-muted italic">— optional<span className="hidden lg:inline">, tunes your shelf</span></span>
+            </span>
+            <div className="flex flex-wrap gap-2">
+              {availableGenres.map((g) => {
+                const on = genres.includes(g.slug);
+                return (
+                  <button
+                    key={g.slug}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => toggleGenre(g.slug)}
+                    className={clsx(
+                      'rounded-full border px-3.5 py-[9px] text-sm lg:py-1.5 lg:text-[13px]',
+                      on ? 'border-accent bg-accent/12 text-accent-ink' : 'border-divider text-ink'
+                    )}
+                  >
+                    {g.name}
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        </div>
+        )}
 
         <label className="flex cursor-pointer items-start gap-2.5 text-[13px] leading-[1.5] text-muted">
           <Checkbox checked={agreed} onChange={setAgreed} label="Agree to the Terms and Privacy policy" className="mt-px size-5 lg:size-[18px]" />
