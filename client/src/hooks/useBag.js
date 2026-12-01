@@ -29,9 +29,12 @@ export const useBag = () => {
     }
   };
 
-  // TODO(#12): curated books (mock data) have no _id yet — find the title on the
-  // shelves we've loaded, otherwise search for it.
+  // Live curated picks carry a real _id; fall back to title lookup for remaining mocks (#21).
   const addCuratedToBag = (curated, shelfBooks = []) => {
+    if (curated?._id) {
+      addToBag(curated._id);
+      return;
+    }
     const match = shelfBooks.find((b) => b.title.toLowerCase() === curated.title.toLowerCase());
     if (match) addToBag(match._id);
     else navigate(`/discover?q=${encodeURIComponent(curated.title)}`);

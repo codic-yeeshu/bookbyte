@@ -16,6 +16,7 @@
     { "name": "User" },
     { "name": "Books" },
     { "name": "Genres" },
+    { "name": "Curation" },
     { "name": "Cart" },
     { "name": "Favourites" },
     { "name": "Orders" },
@@ -149,6 +150,70 @@
           "slug": { "type": "string", "example": "literary-fiction" },
           "order": { "type": "integer", "example": 1 },
           "count": { "type": "integer", "example": 42 }
+        }
+      },
+      "PickInput": {
+        "type": "object",
+        "required": ["type", "book"],
+        "properties": {
+          "type": { "type": "string", "enum": ["editors-pick", "staff-pick", "new-notable"] },
+          "book": { "type": "string", "description": "MongoDB ObjectId of the book" },
+          "staff": {
+            "type": "object",
+            "properties": {
+              "name": { "type": "string", "example": "Ananya" },
+              "desk": { "type": "string", "example": "Fiction desk" }
+            }
+          },
+          "quote": { "type": "string" },
+          "shortQuote": { "type": "string" },
+          "notes": { "type": "string" },
+          "label": { "type": "string", "example": "Out this week" },
+          "subtitle": { "type": "string", "example": "a new translation" },
+          "position": { "type": "integer", "example": 0 },
+          "activeFrom": { "type": "string", "format": "date-time" },
+          "activeTo": { "type": "string", "format": "date-time" }
+        }
+      },
+      "Pick": {
+        "type": "object",
+        "properties": {
+          "_id": { "type": "string" },
+          "type": { "type": "string", "enum": ["editors-pick", "staff-pick", "new-notable"] },
+          "book": { "$ref": "#/components/schemas/Book" },
+          "staff": {
+            "type": "object",
+            "properties": {
+              "name": { "type": "string" },
+              "desk": { "type": "string" }
+            }
+          },
+          "quote": { "type": "string" },
+          "shortQuote": { "type": "string" },
+          "notes": { "type": "string" },
+          "label": { "type": "string" },
+          "subtitle": { "type": "string" },
+          "position": { "type": "integer" },
+          "activeFrom": { "type": "string", "format": "date-time" },
+          "activeTo": { "type": "string", "format": "date-time" }
+        }
+      },
+      "CurationListInput": {
+        "type": "object",
+        "required": ["title", "number"],
+        "properties": {
+          "title": { "type": "string", "example": "Autumn list" },
+          "number": { "type": "integer", "minimum": 1, "example": 14 },
+          "activeFrom": { "type": "string", "format": "date-time" }
+        }
+      },
+      "CurationList": {
+        "type": "object",
+        "properties": {
+          "_id": { "type": "string" },
+          "title": { "type": "string", "example": "Autumn list" },
+          "number": { "type": "integer", "example": 14 },
+          "activeFrom": { "type": "string", "format": "date-time" }
         }
       },
       "MessageResponse": {
@@ -1016,6 +1081,307 @@
         "responses": {
           "200": {
             "description": "Genre deleted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "string", "example": "Success" },
+                    "message": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/curation/landing": {
+      "get": {
+        "tags": ["Curation"],
+        "summary": "Get landing page curation (dated list, editor's pick, staff pick)",
+        "responses": {
+          "200": {
+            "description": "Active landing page curation with populated books",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "string", "example": "Success" },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "list": { "$ref": "#/components/schemas/CurationList" },
+                        "editorsPick": {
+                          "type": "object",
+                          "properties": {
+                            "featured": { "$ref": "#/components/schemas/Book" },
+                            "flanking": { "type": "array", "items": { "$ref": "#/components/schemas/Book" } }
+                          }
+                        },
+                        "staffPick": {
+                          "type": "object",
+                          "properties": {
+                            "_id": { "type": "string" },
+                            "book": { "$ref": "#/components/schemas/Book" },
+                            "staff": {
+                              "type": "object",
+                              "properties": {
+                                "name": { "type": "string" },
+                                "desk": { "type": "string" }
+                              }
+                            },
+                            "quote": { "type": "string" },
+                            "shortQuote": { "type": "string" },
+                            "notes": { "type": "string" }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/curation/picks": {
+      "get": {
+        "tags": ["Curation"],
+        "summary": "List curated picks",
+        "parameters": [
+          { "name": "type", "in": "query", "schema": { "type": "string", "enum": ["editors-pick", "staff-pick", "new-notable"] } },
+          { "name": "active", "in": "query", "schema": { "type": "boolean" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Curated picks",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "string", "example": "Success" },
+                    "data": { "type": "array", "items": { "$ref": "#/components/schemas/Pick" } }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" }
+        }
+      },
+      "post": {
+        "tags": ["Curation"],
+        "summary": "Create a curated pick (admin only)",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/PickInput" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Pick created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "string", "example": "Success" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/Pick" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/curation/picks/{id}": {
+      "put": {
+        "tags": ["Curation"],
+        "summary": "Update a curated pick (admin only)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/PickInput" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Pick updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "string", "example": "Success" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/Pick" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "delete": {
+        "tags": ["Curation"],
+        "summary": "Delete a curated pick (admin only)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Pick deleted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "string", "example": "Success" },
+                    "message": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/curation/lists": {
+      "get": {
+        "tags": ["Curation"],
+        "summary": "List dated curation issue labels",
+        "responses": {
+          "200": {
+            "description": "Dated curation lists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "string", "example": "Success" },
+                    "data": { "type": "array", "items": { "$ref": "#/components/schemas/CurationList" } }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["Curation"],
+        "summary": "Create a dated curation list label (admin only)",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CurationListInput" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "List created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "string", "example": "Success" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/CurationList" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/api/curation/lists/{id}": {
+      "put": {
+        "tags": ["Curation"],
+        "summary": "Update a dated curation list label (admin only)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CurationListInput" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "List updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "string", "example": "Success" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/CurationList" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "delete": {
+        "tags": ["Curation"],
+        "summary": "Delete a dated curation list label (admin only)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "List deleted",
             "content": {
               "application/json": {
                 "schema": {

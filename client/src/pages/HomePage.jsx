@@ -46,15 +46,19 @@ const Hero = ({ curation }) => {
         </div>
       </div>
 
-      {pick && (
+      {pick?.featured && (
         <div className="relative h-[290px] lg:h-[500px]">
           <div className="absolute inset-[10px_30px_0] rounded-[50%_50%_0_0/30%_30%_0_0] border border-divider lg:inset-[30px_40px_0_60px]" />
-          <div className="absolute top-[70px] left-1 w-[118px] -rotate-8 lg:top-[90px] lg:left-10 lg:w-[190px]">
-            <BookCover book={pick.flanking[0]} tone={2} shadow="lg" />
-          </div>
-          <div className="absolute top-20 right-1 w-[118px] rotate-7 lg:top-[110px] lg:right-[30px] lg:w-[190px]">
-            <BookCover book={pick.flanking[1]} tone={3} shadow="lg" />
-          </div>
+          {pick.flanking?.[0] && (
+            <div className="absolute top-[70px] left-1 w-[118px] -rotate-8 lg:top-[90px] lg:left-10 lg:w-[190px]">
+              <BookCover book={pick.flanking[0]} tone={2} shadow="lg" />
+            </div>
+          )}
+          {pick.flanking?.[1] && (
+            <div className="absolute top-20 right-1 w-[118px] rotate-7 lg:top-[110px] lg:right-[30px] lg:w-[190px]">
+              <BookCover book={pick.flanking[1]} tone={3} shadow="lg" />
+            </div>
+          )}
           <div className="absolute top-5 left-1/2 -ml-[75px] w-[150px] lg:top-10 lg:-ml-[120px] lg:w-[240px]">
             <BookCover book={pick.featured} tone={1} titleSize={15} shadow="lg" />
           </div>
@@ -157,7 +161,7 @@ const Genres = ({ genres }) => (
 
 const StaffPick = ({ pick, books }) => {
   const { addCuratedToBag } = useBag();
-  const { book, staff, quote, shortQuote } = pick;
+  const { book, staff = {}, quote, shortQuote } = pick;
   const handleAdd = () => addCuratedToBag(book, books);
 
   return (
@@ -165,15 +169,19 @@ const StaffPick = ({ pick, books }) => {
       <BookCover book={book} tone={5} shadow="lg" className="hidden lg:block" />
       <div className="flex flex-col gap-4 lg:gap-[22px]">
         <span className="eyebrow tracking-[.16em]">
-          Staff pick · {staff.name}<span className="hidden lg:inline">, {staff.desk}</span>
+          Staff pick{staff.name && <> · {staff.name}</>}{staff.desk && <span className="hidden lg:inline">, {staff.desk}</span>}
         </span>
-        <p className="m-0 font-heading text-[27px] leading-[1.15] italic lg:text-[40px] lg:leading-[1.12] lg:tracking-[-0.01em] lg:text-pretty">
-          <span className="lg:hidden">“{shortQuote}”</span>
-          <span className="hidden lg:inline">“{quote}”</span>
-        </p>
+        {(shortQuote || quote) && (
+          <p className="m-0 font-heading text-[27px] leading-[1.15] italic lg:text-[40px] lg:leading-[1.12] lg:tracking-[-0.01em] lg:text-pretty">
+            <span className="lg:hidden">“{shortQuote || quote}”</span>
+            <span className="hidden lg:inline">“{quote || shortQuote}”</span>
+          </p>
+        )}
         <span className="text-[13px] text-muted lg:hidden">{book.title} — {book.author}</span>
         <div className="flex items-center gap-3">
-          <Link to="/journal" className="btn btn-primary hidden lg:inline-flex">Read {staff.name}'s notes</Link>
+          <Link to="/journal" className="btn btn-primary hidden lg:inline-flex">
+            {staff.name ? `Read ${staff.name}'s notes` : 'Read staff notes'}
+          </Link>
           <button type="button" onClick={handleAdd} className="btn btn-secondary btn-block lg:w-auto">
             Add to bag · ₹{book.price}
           </button>
@@ -253,7 +261,7 @@ const HomePage = () => {
       .catch((err) => { console.error(err); setError(true); })
       .finally(() => setLoading(false));
     getGenres().then((res) => setGenres(res.data || [])).catch(() => {});
-    getLandingCuration().then((res) => setCuration(res.data));
+    getLandingCuration().then((res) => setCuration(res.data)).catch(() => {});
   }, []);
 
   return (
@@ -265,7 +273,7 @@ const HomePage = () => {
       <div className="order-2"><Perks /></div>
       <div className="order-3"><Shelf books={books.slice(0, SHELF_SIZE)} loading={loading} error={error} /></div>
       {genres.length > 0 && <Genres genres={genres} />}
-      {curation && <StaffPick pick={curation.staffPick} books={books} />}
+      {curation?.staffPick?.book && <StaffPick pick={curation.staffPick} books={books} />}
       <Finder />
       {!isAuthenticated && <Membership />}
     </div>
