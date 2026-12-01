@@ -2,8 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { clsx } from 'clsx';
 import { getAllBooks } from '../api/books';
+import { getGenres } from '../api/genres';
 import { FINDER_LENGTHS, findBooks } from '../api/recommendations';
-import { GENRES } from '../mocks/genres';
 import { useMobileChrome } from '../context/MobileChromeContext';
 import BookCover from '../components/BookCover';
 
@@ -66,6 +66,7 @@ const MatchRow = ({ book }) => (
 
 const FinderPage = () => {
   const [books, setBooks] = useState([]);
+  const [genreList, setGenreList] = useState([]);
   const [status, setStatus] = useState('loading');
   const [answers, setAnswers] = useState(EMPTY);
   const [showAll, setShowAll] = useState(false);
@@ -79,6 +80,7 @@ const FinderPage = () => {
         setStatus('ready');
       })
       .catch((err) => { console.error(err); setStatus('error'); });
+    getGenres().then((res) => setGenreList(res.data || [])).catch(() => {});
   }, []);
 
   const authors = useMemo(() => {
@@ -134,7 +136,7 @@ const FinderPage = () => {
         <div className="flex flex-col">
           <Question n="i." title="What are you in the mood for?" hint="Pick any genres">
             <div className="flex flex-wrap gap-2">
-              {GENRES.map((g) => (
+              {genreList.map((g) => (
                 <Chip key={g.slug} on={answers.genres.includes(g.slug)} onClick={() => toggleIn('genres', g.slug)}>{g.name}</Chip>
               ))}
             </div>

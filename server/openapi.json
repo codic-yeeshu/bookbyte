@@ -15,6 +15,7 @@
     { "name": "Auth" },
     { "name": "User" },
     { "name": "Books" },
+    { "name": "Genres" },
     { "name": "Cart" },
     { "name": "Favourites" },
     { "name": "Orders" },
@@ -129,6 +130,25 @@
         "required": ["bookId"],
         "properties": {
           "bookId": { "type": "string", "example": "6766d4a42905a337db407214" }
+        }
+      },
+      "GenreInput": {
+        "type": "object",
+        "required": ["name"],
+        "properties": {
+          "name": { "type": "string", "example": "Literary Fiction" },
+          "slug": { "type": "string", "example": "literary-fiction" },
+          "order": { "type": "integer", "example": 1 }
+        }
+      },
+      "Genre": {
+        "type": "object",
+        "properties": {
+          "_id": { "type": "string", "example": "6766d4a42905a337db407214" },
+          "name": { "type": "string", "example": "Literary Fiction" },
+          "slug": { "type": "string", "example": "literary-fiction" },
+          "order": { "type": "integer", "example": 1 },
+          "count": { "type": "integer", "example": 42 }
         }
       },
       "MessageResponse": {
@@ -855,6 +875,147 @@
         "responses": {
           "200": {
             "description": "Order status updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "string", "example": "Success" },
+                    "message": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/genre": {
+      "get": {
+        "tags": ["Genres"],
+        "summary": "List all genres with book counts",
+        "responses": {
+          "200": {
+            "description": "Genres sorted by display order",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "string", "example": "Success" },
+                    "data": { "type": "array", "items": { "$ref": "#/components/schemas/Genre" } }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["Genres"],
+        "summary": "Create a genre (admin only)",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/GenreInput" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Genre created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "string", "example": "Success" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/Genre" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/api/genre/{id}": {
+      "put": {
+        "tags": ["Genres"],
+        "summary": "Update a genre (admin only)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "MongoDB ObjectId of the genre"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": { "type": "string" },
+                  "slug": { "type": "string" },
+                  "order": { "type": "integer" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Genre updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "string", "example": "Success" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/Genre" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "delete": {
+        "tags": ["Genres"],
+        "summary": "Delete a genre (admin only)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "MongoDB ObjectId of the genre"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Genre deleted",
             "content": {
               "application/json": {
                 "schema": {

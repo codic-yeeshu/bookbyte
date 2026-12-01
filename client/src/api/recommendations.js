@@ -1,7 +1,6 @@
 import { getAllBooks } from './books';
-import { GENRES } from '../mocks/genres';
 
-const genreLabel = (slug) => GENRES.find((g) => g.slug === slug)?.name || slug.replace(/-/g, ' ');
+const genreLabel = (slug) => slug.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 
 // TODO(#15): replace with api.get(`/book/${book._id}/also-shelved?limit=6`).
 export const getAlsoShelved = async (book, limit = 6) => {

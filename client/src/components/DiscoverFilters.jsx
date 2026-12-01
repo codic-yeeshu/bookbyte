@@ -62,6 +62,7 @@ const DiscoverFilters = ({ filters, facets, priceBounds, onChange, sheet = false
 
   return (
     <div className={clsx('flex flex-col', sheet ? 'gap-6' : 'gap-7')}>
+      {facets.length > 0 && (
       <div className={clsx('flex flex-col', sheet ? '' : 'gap-2.5')}>
         <SectionLabel>Genre</SectionLabel>
         <div className={clsx('flex flex-col', sheet ? 'mt-2' : 'gap-2.5')}>
@@ -92,6 +93,7 @@ const DiscoverFilters = ({ filters, facets, priceBounds, onChange, sheet = false
           })}
         </div>
       </div>
+      )}
 
       <div className="flex flex-col gap-2.5">
         <SectionLabel>Format</SectionLabel>
