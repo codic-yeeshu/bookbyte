@@ -138,15 +138,64 @@
           "updatedAt": { "type": "string", "format": "date-time" }
         }
       },
+      "OrderItem": {
+        "type": "object",
+        "properties": {
+          "book": { "type": "string" },
+          "title": { "type": "string", "example": "Dracula" },
+          "author": { "type": "string", "example": "Bram Stoker" },
+          "format": { "type": "string", "example": "paperback" },
+          "qty": { "type": "integer", "minimum": 1, "example": 1 },
+          "unitPrice": { "type": "number", "minimum": 0, "example": 299 }
+        }
+      },
       "Order": {
         "type": "object",
         "properties": {
           "_id": { "type": "string" },
+          "number": { "type": "string", "example": "BB-20417" },
           "user": { "type": "string" },
-          "book": { "$ref": "#/components/schemas/Book" },
+          "items": { "type": "array", "items": { "$ref": "#/components/schemas/OrderItem" } },
+          "subtotal": { "type": "number", "example": 857 },
+          "discount": { "type": "number", "example": 86 },
+          "promoCode": { "type": "string", "nullable": true, "example": "AUTUMN10" },
+          "shipping": { "type": "number", "example": 0 },
+          "giftWrap": { "type": "number", "example": 0 },
+          "total": { "type": "number", "example": 771 },
+          "shippingAddress": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "name": { "type": "string" },
+              "line1": { "type": "string" },
+              "line2": { "type": "string" },
+              "city": { "type": "string" },
+              "state": { "type": "string" },
+              "pincode": { "type": "string" },
+              "phone": { "type": "string" }
+            }
+          },
+          "payment": {
+            "type": "object",
+            "properties": {
+              "method": { "type": "string", "enum": ["upi", "card", "netbanking", "cod"] },
+              "status": { "type": "string", "enum": ["pending", "paid", "failed", "refunded"] },
+              "ref": { "type": "string" }
+            }
+          },
           "status": {
             "type": "string",
-            "enum": ["Order Placed", "Out for delivery", "Delivered", "Canceled"]
+            "enum": ["placed", "packed", "shipped", "out-for-delivery", "delivered", "cancelled"]
+          },
+          "statusHistory": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "status": { "type": "string" },
+                "at": { "type": "string", "format": "date-time" }
+              }
+            }
           },
           "createdAt": { "type": "string", "format": "date-time" },
           "updatedAt": { "type": "string", "format": "date-time" }
@@ -489,6 +538,33 @@
           },
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/api/user/stats": {
+      "get": {
+        "tags": ["User"],
+        "summary": "Get authenticated user reading and order stats",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "User stats",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "string", "example": "Success" },
+                    "booksBought": { "type": "integer", "example": 24 },
+                    "shelfCount": { "type": "integer", "example": 12 },
+                    "reviewsWritten": { "type": "integer", "example": 5 }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
         }
       }
     },
@@ -1145,28 +1221,35 @@
         }
       }
     },
-    "/api/order/place-order": {
+    "/api/order": {
       "post": {
         "tags": ["Orders"],
-        "summary": "Place an order and clear ordered books from cart",
+        "summary": "Create a multi-book order from selected cart lines using server totals",
         "security": [{ "bearerAuth": [] }],
         "requestBody": {
-          "required": true,
+          "required": false,
           "content": {
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": ["order"],
                 "properties": {
-                  "order": {
-                    "type": "array",
-                    "minItems": 1,
-                    "items": {
-                      "type": "object",
-                      "required": ["_id"],
-                      "properties": {
-                        "_id": { "type": "string", "example": "6766d4a42905a337db407214" }
-                      }
+                  "shippingAddress": {
+                    "type": "object",
+                    "properties": {
+                      "name": { "type": "string" },
+                      "line1": { "type": "string" },
+                      "line2": { "type": "string" },
+                      "city": { "type": "string" },
+                      "state": { "type": "string" },
+                      "pincode": { "type": "string" },
+                      "phone": { "type": "string" }
+                    }
+                  },
+                  "payment": {
+                    "type": "object",
+                    "properties": {
+                      "method": { "type": "string", "enum": ["upi", "card", "netbanking", "cod"], "default": "cod" },
+                      "ref": { "type": "string" }
                     }
                   }
                 }
@@ -1175,7 +1258,7 @@
           }
         },
         "responses": {
-          "200": {
+          "201": {
             "description": "Order placed",
             "content": {
               "application/json": {
@@ -1183,39 +1266,71 @@
                   "type": "object",
                   "properties": {
                     "status": { "type": "string", "example": "Success" },
-                    "message": { "type": "string" }
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/Order" }
                   }
                 }
               }
             }
           },
           "400": { "$ref": "#/components/responses/BadRequest" },
-          "401": { "$ref": "#/components/responses/Unauthorized" },
-          "403": { "$ref": "#/components/responses/Unauthorized" }
+          "401": { "$ref": "#/components/responses/Unauthorized" }
         }
-      }
-    },
-    "/api/order/get-order-history": {
+      },
       "get": {
         "tags": ["Orders"],
-        "summary": "Get authenticated user's order history",
+        "summary": "Get paginated order history for authenticated user",
         "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "page", "in": "query", "schema": { "type": "integer", "minimum": 1, "default": 1 } },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 50, "default": 10 } }
+        ],
         "responses": {
           "200": {
-            "description": "Order history",
+            "description": "Paginated order list",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "properties": {
                     "status": { "type": "string", "example": "Success" },
-                    "data": { "type": "array", "items": { "$ref": "#/components/schemas/Order" } }
+                    "data": { "type": "array", "items": { "$ref": "#/components/schemas/Order" } },
+                    "page": { "type": "integer" },
+                    "limit": { "type": "integer" },
+                    "total": { "type": "integer" }
                   }
                 }
               }
             }
           },
           "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/api/order/{number}": {
+      "get": {
+        "tags": ["Orders"],
+        "summary": "Get order details by order number (owner or admin)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "number", "in": "path", "required": true, "schema": { "type": "string", "example": "BB-20417" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Order details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "string", "example": "Success" },
+                    "data": { "$ref": "#/components/schemas/Order" }
+                  }
+                }
+              }
+            }
+          },
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Unauthorized" },
           "404": { "$ref": "#/components/responses/NotFound" }
@@ -1271,7 +1386,7 @@
                 "properties": {
                   "status": {
                     "type": "string",
-                    "enum": ["Order Placed", "Out for delivery", "Delivered", "Canceled"]
+                    "enum": ["placed", "packed", "shipped", "out-for-delivery", "delivered", "cancelled"]
                   }
                 }
               }
@@ -1287,7 +1402,8 @@
                   "type": "object",
                   "properties": {
                     "status": { "type": "string", "example": "Success" },
-                    "message": { "type": "string" }
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/Order" }
                   }
                 }
               }

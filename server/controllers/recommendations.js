@@ -55,7 +55,11 @@ const rankCooccurringIds = (users, orders, excludeIds) => {
     for (const line of u.cart || []) bump(line?.book ?? line);
   }
   for (const o of orders) {
-    bump(o.book);
+    if (Array.isArray(o.items) && o.items.length) {
+      for (const item of o.items) bump(item?.book);
+    } else {
+      bump(o.book);
+    }
   }
 
   return [...scores.entries()]
@@ -190,13 +194,13 @@ const findCooccurringBookIds = async (seedBookIds) => {
       .select("favourites cart.book")
       .limit(COOCCURRENCE_USER_CAP)
       .lean(),
-    Order.find({ book: { $in: oids } }).distinct("user"),
+    Order.find({ $or: [{ "items.book": { $in: oids } }, { book: { $in: oids } }] }).distinct("user"),
   ]);
 
   const cappedOrderUsers = orderUserIds.slice(0, COOCCURRENCE_USER_CAP);
   const coOrders = cappedOrderUsers.length
-    ? await Order.find({ user: { $in: cappedOrderUsers }, book: { $nin: oids } })
-        .select("book")
+    ? await Order.find({ user: { $in: cappedOrderUsers } })
+        .select("items.book book")
         .lean()
     : [];
 
