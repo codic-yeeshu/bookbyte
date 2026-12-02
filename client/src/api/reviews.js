@@ -1,13 +1,22 @@
-import { SAMPLE_REVIEWS } from '../mocks/reviews';
+import api from './axios';
 
-// TODO(#13): replace with api.get(`/book/${book._id}/reviews`) once reviews exist.
-export const getBookReviews = async (book) => {
-  const ratingCount = 120 + (book.pages * 7) % 1400;
-  return {
-    status: 'Success',
-    data: SAMPLE_REVIEWS,
-    total: 12 + (book.pages % 90),
-    ratingAverage: book.ratingAverage,
-    ratingCount,
-  };
+export const getBookReviews = async (bookOrId, params = {}) => {
+  const bookId = typeof bookOrId === 'string' ? bookOrId : bookOrId?._id;
+  const response = await api.get(`/book/${bookId}/reviews`, { params });
+  return response.data;
+};
+
+export const createReview = async (bookId, payload) => {
+  const response = await api.post(`/book/${bookId}/reviews`, payload);
+  return response.data;
+};
+
+export const updateReview = async (reviewId, payload) => {
+  const response = await api.put(`/review/${reviewId}`, payload);
+  return response.data;
+};
+
+export const deleteReview = async (reviewId) => {
+  const response = await api.delete(`/review/${reviewId}`);
+  return response.data;
 };
