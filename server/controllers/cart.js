@@ -348,82 +348,12 @@ const selectAllCart = async (req, res) => {
   }
 };
 
-// Legacy endpoints kept working for backwards compatibility.
-const addBookToCart = async (req, res) => {
-  try {
-    const { bookId } = req.body;
-    if (!mongoose.Types.ObjectId.isValid(bookId))
-      return res.status(400).json({ message: "Invalid book ID" });
-    const { id } = req.user;
-    await normalizeLegacyCart(id);
-
-    const [userData, book] = await Promise.all([
-      User.findById(id),
-      Book.findById(bookId).select("format editions").lean(),
-    ]);
-    if (!userData) return res.status(404).json({ message: "User not found" });
-    if (!book) return res.status(404).json({ message: "Book not found" });
-
-    const isBookinCart = userData.cart.some((line) => String(line.book) === String(bookId));
-    if (isBookinCart)
-      return res.status(200).json({ msg: "Book is already in Cart." });
-
-    userData.cart.push({
-      book: bookId,
-      format: defaultFormatForBook(book),
-      qty: 1,
-      selected: true,
-      addedAt: new Date(),
-    });
-    await userData.save();
-    return res.status(200).json({ msg: "Book added to Cart." });
-  } catch (err) {
-    console.error("Error occurred in file: cart Controller, function: addBookToCart -", err);
-    return res.status(500).json({ message: "Internal Server Error" });
-  }
-};
-
-const removeBookFromCart = async (req, res) => {
-  try {
-    const { bookId } = req.body;
-    if (!mongoose.Types.ObjectId.isValid(bookId))
-      return res.status(400).json({ message: "Invalid book ID" });
-    const { id } = req.user;
-    await normalizeLegacyCart(id);
-
-    await User.findByIdAndUpdate(id, { $pull: { cart: { book: bookId } } });
-    return res.status(200).json({ msg: "Book removed from Cart." });
-  } catch (err) {
-    console.error("Error occurred in file: cart Controller, function: removeBookFromCart -", err);
-    return res.status(500).json({ message: "Internal Server Error" });
-  }
-};
-
-const getCartBooks = async (req, res) => {
-  try {
-    const { id } = req.user;
-    await normalizeLegacyCart(id);
-    const cart = await loadPopulatedCart(id);
-    if (!cart) return res.status(404).json({ message: "User not found" });
-    return res.status(200).json({
-      status: "Success",
-      data: cart.data.map((line) => line.book),
-    });
-  } catch (err) {
-    console.error("Error occurred in file: cart Controller, function: getCartBooks -", err);
-    return res.status(500).json({ message: "Internal Server Error" });
-  }
-};
-
 module.exports = {
   getCart,
   addToCart,
   updateCartLine,
   deleteCartLine,
   selectAllCart,
-  addBookToCart,
-  removeBookFromCart,
-  getCartBooks,
   normalizeLegacyCart,
   normalizeFormat,
   defaultFormatForBook,
