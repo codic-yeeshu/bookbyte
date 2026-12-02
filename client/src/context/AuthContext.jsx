@@ -49,12 +49,43 @@ export const AuthProvider = ({ children }) => {
     setUser(userData);
   };
 
-  const addToUserCart = (id) => {
-    if (user) setUser({ ...user, cart: [...(user.cart || []), id] });
+  const setUserCart = (cartLines) => {
+    setUser((prev) => (prev ? { ...prev, cart: cartLines } : prev));
   };
 
-  const removeFromUserCart = (id) => {
-    if (user) setUser({ ...user, cart: (user.cart || []).filter(item => item !== id) });
+  const addToUserCart = (bookId, { format = 'paperback', qty = 1 } = {}) => {
+    setUser((prev) => {
+      if (!prev) return prev;
+      const cart = prev.cart || [];
+      const idx = cart.findIndex((item) => {
+        const id = typeof item === 'string' ? item : (item?.book?._id || item?.book);
+        const fmt = typeof item === 'string' ? 'paperback' : (item?.format || 'paperback');
+        return id === bookId && fmt === format;
+      });
+      if (idx >= 0) {
+        const next = [...cart];
+        const cur = next[idx];
+        next[idx] = typeof cur === 'string'
+          ? { book: cur, format, qty: 1 + qty, selected: true }
+          : { ...cur, qty: (cur.qty || 1) + qty, selected: true };
+        return { ...prev, cart: next };
+      }
+      return { ...prev, cart: [...cart, { book: bookId, format, qty, selected: true }] };
+    });
+  };
+
+  const removeFromUserCart = (idOrLineId) => {
+    setUser((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        cart: (prev.cart || []).filter((item) => {
+          if (typeof item === 'string') return item !== idOrLineId;
+          const bookId = item?.book?._id || item?.book;
+          return item?._id !== idOrLineId && bookId !== idOrLineId;
+        }),
+      };
+    });
   };
 
   const addToUserFavourites = (id) => {
@@ -74,6 +105,7 @@ export const AuthProvider = ({ children }) => {
     logout,
     register,
     setUser,
+    setUserCart,
     addToUserCart,
     removeFromUserCart,
     addToUserFavourites,

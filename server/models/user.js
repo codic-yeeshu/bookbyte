@@ -1,5 +1,31 @@
 const mongoose = require("mongoose");
 
+const cartLineSchema = new mongoose.Schema({
+  book: {
+    type: mongoose.Types.ObjectId,
+    ref: "books",
+    required: true,
+  },
+  format: {
+    type: String,
+    enum: ["hardcover", "paperback", "ebook"],
+    default: "paperback",
+  },
+  qty: {
+    type: Number,
+    default: 1,
+    min: 1,
+  },
+  selected: {
+    type: Boolean,
+    default: true,
+  },
+  addedAt: {
+    type: Date,
+    default: Date.now,
+  },
+});
+
 const user = new mongoose.Schema(
   {
     username: {
@@ -35,12 +61,10 @@ const user = new mongoose.Schema(
         ref: "books",
       },
     ],
-    cart: [
-      {
-        type: mongoose.Types.ObjectId,
-        ref: "books",
-      },
-    ],
+    cart: {
+      type: [cartLineSchema],
+      default: [],
+    },
     orders: [
       {
         type: mongoose.Types.ObjectId,

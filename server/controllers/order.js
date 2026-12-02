@@ -1,6 +1,7 @@
 const { default: mongoose } = require("mongoose");
 const Order = require("../models/order");
 const User = require("../models/user");
+const { normalizeLegacyCart } = require("./cart");
 
 const placeOrder = async (req, res) => {
   try {
@@ -25,9 +26,10 @@ const placeOrder = async (req, res) => {
     }
 
     // saving orders to user model and clearing the ordered books from the cart
+    await normalizeLegacyCart(id);
     await User.findByIdAndUpdate(id, {
       $push: { orders: { $each: orderIds } },
-      $pull: { cart: { $in: bookIds } },
+      $pull: { cart: { book: { $in: bookIds } } },
     });
 
     return res.status(200).json({

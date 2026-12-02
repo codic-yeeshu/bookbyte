@@ -26,7 +26,10 @@ const Navbar = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const chrome = useMobileChromeState();
-  const bagCount = user?.cart?.length || 0;
+  const bagCount = (user?.cart || []).reduce(
+    (sum, item) => sum + (typeof item === 'object' ? item?.qty || 1 : 1),
+    0
+  );
 
   useEffect(() => setMenuOpen(false), [location.pathname]);
 

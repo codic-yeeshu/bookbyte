@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { clsx } from 'clsx';
 import { X } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { getUserCart, removeBookFromCart } from '../api/cart';
+import { deleteCartLine, getCart, selectAllCart, updateCartLine } from '../api/cart';
 import { applyPromo } from '../api/promo';
 import { useAuth } from '../hooks/useAuth';
 import { useMobileChrome } from '../context/MobileChromeContext';
@@ -16,23 +16,7 @@ import QtyStepper from '../components/QtyStepper';
 const GIFT_WRAP = 49;
 const FREE_SHIPPING_FROM = 499;
 const SHIPPING_FEE = 49;
-
-// TODO(#14): quantity and selection live in this browser until cart lines have them.
-const LINES_KEY = 'bb-bag-lines';
-const loadLines = () => {
-  try {
-    return JSON.parse(localStorage.getItem(LINES_KEY)) || {};
-  } catch {
-    return {};
-  }
-};
-const saveLines = (lines) => {
-  try {
-    localStorage.setItem(LINES_KEY, JSON.stringify(lines));
-  } catch {
-    // storage blocked — selections just won't survive a reload
-  }
-};
+const FORMAT_LABELS = { hardcover: 'Hardcover', paperback: 'Paperback', ebook: 'eBook' };
 
 const rupees = (n) => `₹${n.toLocaleString('en-IN')}`;
 
@@ -47,16 +31,23 @@ const Steps = ({ className }) => (
 );
 
 const CartPage = () => {
-  const { isAuthenticated, removeFromUserCart } = useAuth();
-  const [books, setBooks] = useState([]);
+  const { isAuthenticated, setUserCart } = useAuth();
+  const [lines, setLines] = useState([]);
+  const [subtotal, setSubtotal] = useState(0);
   const [status, setStatus] = useState('loading');
-  const [lines, setLines] = useState(loadLines);
   const [giftWrap, setGiftWrap] = useState(false);
   const [promoInput, setPromoInput] = useState('');
   const [promo, setPromo] = useState(null);
   const [promoError, setPromoError] = useState('');
 
-  useMobileChrome({ back: true, title: 'Your bag', hideTabbar: isAuthenticated && books.length > 0 });
+  useMobileChrome({ back: true, title: 'Your bag', hideTabbar: isAuthenticated && lines.length > 0 });
+
+  const applyCart = (res) => {
+    const nextLines = res.data || [];
+    setLines(nextLines);
+    setSubtotal(res.subtotal ?? 0);
+    setUserCart(nextLines);
+  };
 
   useEffect(() => {
     if (!isAuthenticated) {
@@ -64,51 +55,59 @@ const CartPage = () => {
       return;
     }
     setStatus('loading');
-    getUserCart()
+    getCart()
       .then((res) => {
-        setBooks(res.data || []);
+        applyCart(res);
         setStatus('ready');
       })
       .catch((err) => {
         console.error('Error fetching cart:', err);
         setStatus('error');
       });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAuthenticated]);
 
-  useEffect(() => saveLines(lines), [lines]);
+  const selectedLines = lines.filter((l) => l.selected);
+  const allSelected = lines.length > 0 && selectedLines.length === lines.length;
+  const someSelected = selectedLines.length > 0 && !allSelected;
 
-  const lineFor = (id) => ({ qty: 1, selected: true, ...lines[id] });
-  const updateLine = (id, patch) => setLines((all) => ({ ...all, [id]: { ...lineFor(id), ...patch } }));
-
-  const selectedBooks = books.filter((b) => lineFor(b._id).selected);
-  const allSelected = books.length > 0 && selectedBooks.length === books.length;
-  const someSelected = selectedBooks.length > 0 && !allSelected;
-  const toggleAll = () => setLines((all) => {
-    const next = { ...all };
-    books.forEach((b) => { next[b._id] = { ...lineFor(b._id), selected: !allSelected }; });
-    return next;
-  });
-
-  // TODO(#18): totals belong on the server.
-  const count = selectedBooks.reduce((n, b) => n + lineFor(b._id).qty, 0);
-  const subtotal = selectedBooks.reduce((n, b) => n + b.price * lineFor(b._id).qty, 0);
-  const discount = promo ? Math.round(subtotal * promo.rate) : 0;
-  const shipping = !count || subtotal >= FREE_SHIPPING_FROM ? 0 : SHIPPING_FEE;
-  const wrap = giftWrap && count ? GIFT_WRAP : 0;
-  const total = subtotal - discount + shipping + wrap;
-
-  const handleRemove = async (book) => {
+  const toggleAll = async () => {
     try {
-      await removeBookFromCart(book._id);
-      removeFromUserCart(book._id);
-      setBooks((list) => list.filter((b) => b._id !== book._id));
-      setLines(({ [book._id]: _removed, ...rest }) => rest);
-      toast.success(`Removed ${book.title} from your bag.`);
+      const res = await selectAllCart(!allSelected);
+      applyCart(res);
+    } catch (err) {
+      console.error(err);
+      toast.error("Couldn't update selection.");
+    }
+  };
+
+  const handleUpdateLine = async (lineId, patch) => {
+    try {
+      const res = await updateCartLine(lineId, patch);
+      applyCart(res);
+    } catch (err) {
+      console.error(err);
+      toast.error(err.response?.data?.message || "Couldn't update that item.");
+    }
+  };
+
+  const handleRemove = async (line) => {
+    try {
+      const res = await deleteCartLine(line._id);
+      applyCart(res);
+      toast.success(`Removed ${line.book.title} from your bag.`);
     } catch (err) {
       console.error(err);
       toast.error("Couldn't remove that book.");
     }
   };
+
+  // TODO(#18): promo, shipping and gift wrap totals belong on the server.
+  const count = selectedLines.reduce((n, l) => n + l.qty, 0);
+  const discount = promo ? Math.round(subtotal * promo.rate) : 0;
+  const shipping = !count || subtotal >= FREE_SHIPPING_FROM ? 0 : SHIPPING_FEE;
+  const wrap = giftWrap && count ? GIFT_WRAP : 0;
+  const total = subtotal - discount + shipping + wrap;
 
   const handleApplyPromo = async (e) => {
     e.preventDefault();
@@ -176,7 +175,7 @@ const CartPage = () => {
   );
 
   return (
-    <div className={clsx('lg:pb-20', books.length && 'pb-[calc(88px+env(safe-area-inset-bottom))]')}>
+    <div className={clsx('lg:pb-20', lines.length && 'pb-[calc(88px+env(safe-area-inset-bottom))]')}>
       <div className="page hidden items-end justify-between pt-16 pb-6 lg:flex">
         <h1 className="m-0 text-[76px] leading-none font-normal tracking-[-0.025em]">Your bag</h1>
         <Steps />
@@ -189,7 +188,7 @@ const CartPage = () => {
         </div>
       ) : status === 'error' ? (
         <p className="page m-0 pt-8 text-muted italic">Couldn't load your bag right now. Please try again in a moment.</p>
-      ) : books.length === 0 ? (
+      ) : lines.length === 0 ? (
         <div className="page flex flex-col items-start gap-3 pt-8 pb-16">
           <p className="m-0 font-heading text-[28px]">Your bag is empty.</p>
           <p className="m-0 text-muted">Find something worth staying up for.</p>
@@ -203,7 +202,7 @@ const CartPage = () => {
               <span className="flex flex-1 items-baseline gap-3.5 text-sm lg:text-[11px]">
                 Select all
                 <span className="ml-auto text-[13px] tracking-normal whitespace-nowrap normal-case text-muted italic lg:ml-0 lg:text-xs">
-                  {selectedBooks.length} of {books.length} selected
+                  {selectedLines.length} of {lines.length} selected
                 </span>
               </span>
               <span className="hidden lg:inline">Quantity</span>
@@ -211,14 +210,15 @@ const CartPage = () => {
               <span className="hidden lg:inline" />
             </div>
 
-            {books.map((book) => {
-              const { qty, selected } = lineFor(book._id);
-              const lineTotal = rupees(book.price * qty);
+            {lines.map((line) => {
+              const { _id: lineId, book, qty, selected, format } = line;
+              const formatLabel = FORMAT_LABELS[format] || format;
+              const lineTotal = rupees(line.lineTotal);
               return (
-                <div key={book._id} className="grid grid-cols-[22px_70px_1fr] items-start gap-3.5 border-b border-divider py-[18px] lg:grid-cols-[20px_1fr_130px_100px_36px] lg:items-center lg:gap-5 lg:py-6">
+                <div key={lineId} className="grid grid-cols-[22px_70px_1fr] items-start gap-3.5 border-b border-divider py-[18px] lg:grid-cols-[20px_1fr_130px_100px_36px] lg:items-center lg:gap-5 lg:py-6">
                   <Checkbox
                     checked={selected}
-                    onChange={(value) => updateLine(book._id, { selected: value })}
+                    onChange={(value) => handleUpdateLine(lineId, { selected: value })}
                     label={`Select ${book.title}`}
                     className="mt-0.5 size-[22px] lg:mt-0 lg:size-[18px]"
                   />
@@ -230,25 +230,25 @@ const CartPage = () => {
                     <div className="flex flex-col gap-[3px]">
                       <div className="flex justify-between gap-2">
                         <Link to={`/book/${book._id}`} className="font-heading text-xl leading-[1.1] font-semibold text-ink no-underline lg:text-2xl">{book.title}</Link>
-                        <button type="button" onClick={() => handleRemove(book)} aria-label={`Remove ${book.title}`} className="btn btn-icon size-7 shrink-0 text-muted lg:hidden">
+                        <button type="button" onClick={() => handleRemove(line)} aria-label={`Remove ${book.title}`} className="btn btn-icon size-7 shrink-0 text-muted lg:hidden">
                           <X size={16} strokeWidth={1.6} />
                         </button>
                       </div>
                       <span className="text-[13px] text-muted italic lg:text-sm">
-                        {book.author}{book.format && <span className="lg:hidden"> · {book.format}</span>}
+                        {book.author}{formatLabel && <span className="lg:hidden"> · {formatLabel}</span>}
                       </span>
                       <span className="mt-1 hidden text-xs text-muted lg:inline">
-                        {book.format ? `${book.format} · ` : ''}{book.stock === 0 ? 'Out of stock' : 'In stock'}
+                        {formatLabel ? `${formatLabel} · ` : ''}{book.stock === 0 ? 'Out of stock' : 'In stock'}
                       </span>
                       <div className="mt-2.5 flex items-center justify-between lg:hidden">
-                        <QtyStepper value={qty} onChange={(v) => updateLine(book._id, { qty: v })} className="[&_.btn-icon]:size-10" />
+                        <QtyStepper value={qty} onChange={(v) => handleUpdateLine(lineId, { qty: v })} className="[&_.btn-icon]:size-10" />
                         <span className="font-heading text-[21px] tabular-nums">{lineTotal}</span>
                       </div>
                     </div>
                   </div>
-                  <QtyStepper value={qty} onChange={(v) => updateLine(book._id, { qty: v })} className="hidden w-max lg:flex [&_.btn-icon]:size-[34px]" />
+                  <QtyStepper value={qty} onChange={(v) => handleUpdateLine(lineId, { qty: v })} className="hidden w-max lg:flex [&_.btn-icon]:size-[34px]" />
                   <span className={clsx('hidden text-right font-heading text-2xl tabular-nums lg:inline', !selected && 'opacity-50')}>{lineTotal}</span>
-                  <button type="button" onClick={() => handleRemove(book)} aria-label={`Remove ${book.title}`} className="btn btn-icon hidden size-8 text-muted lg:inline-flex">
+                  <button type="button" onClick={() => handleRemove(line)} aria-label={`Remove ${book.title}`} className="btn btn-icon hidden size-8 text-muted lg:inline-flex">
                     <X size={16} strokeWidth={1.6} />
                   </button>
                 </div>
@@ -275,7 +275,7 @@ const CartPage = () => {
               <span className="font-heading text-[44px] leading-none font-medium tabular-nums">{rupees(total)}</span>
             </div>
             <button type="button" onClick={handleCheckout} disabled={!count} className="btn btn-primary btn-block p-3.5 text-[17px]">
-              Checkout {selectedBooks.length} selected
+              Checkout {selectedLines.length} selected
             </button>
             <span className="text-center text-xs text-muted italic">Unselected books stay in your bag for later.</span>
             <span className="text-center text-xs text-muted">UPI · Cards · Net banking · Cash on delivery</span>
@@ -292,7 +292,7 @@ const CartPage = () => {
               <span className="font-heading text-[28px] leading-none font-medium tabular-nums">{rupees(total)}</span>
             </div>
             <button type="button" onClick={handleCheckout} disabled={!count} className="btn btn-primary min-h-12 flex-1 text-[15px]">
-              Checkout {selectedBooks.length} selected
+              Checkout {selectedLines.length} selected
             </button>
           </div>
         </div>
