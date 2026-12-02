@@ -24,3 +24,8 @@ export const selectAllCart = async (selected) => {
   const response = await api.patch('/cart/select-all', { selected });
   return response.data;
 };
+
+export const updateCartOptions = async ({ giftWrap }) => {
+  const response = await api.patch('/cart', { giftWrap });
+  return response.data;
+};

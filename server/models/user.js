@@ -90,6 +90,16 @@ const user = new mongoose.Schema(
       type: [cartLineSchema],
       default: [],
     },
+    promoCode: {
+      type: String,
+      trim: true,
+      uppercase: true,
+      default: null,
+    },
+    giftWrap: {
+      type: Boolean,
+      default: false,
+    },
     orders: [
       {
         type: mongoose.Types.ObjectId,

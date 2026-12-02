@@ -3,8 +3,8 @@ import { Link } from 'react-router-dom';
 import { clsx } from 'clsx';
 import { X } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { deleteCartLine, getCart, selectAllCart, updateCartLine } from '../api/cart';
-import { applyPromo } from '../api/promo';
+import { deleteCartLine, getCart, selectAllCart, updateCartLine, updateCartOptions } from '../api/cart';
+import { applyPromo, removePromo } from '../api/promo';
 import { useAuth } from '../hooks/useAuth';
 import { useMobileChrome } from '../context/MobileChromeContext';
 import BookCover from '../components/BookCover';
@@ -13,10 +13,17 @@ import QtyStepper from '../components/QtyStepper';
 
 // Mockups 1f (desktop) and 2e (mobile).
 
-const GIFT_WRAP = 49;
-const FREE_SHIPPING_FROM = 499;
-const SHIPPING_FEE = 49;
+const GIFT_WRAP_LABEL_FEE = 49;
 const FORMAT_LABELS = { hardcover: 'Hardcover', paperback: 'Paperback', ebook: 'eBook' };
+const EMPTY_SUMMARY = {
+  subtotal: 0,
+  count: 0,
+  discount: 0,
+  promoCode: null,
+  shipping: 0,
+  giftWrap: 0,
+  total: 0,
+};
 
 const rupees = (n) => `₹${n.toLocaleString('en-IN')}`;
 
@@ -33,11 +40,10 @@ const Steps = ({ className }) => (
 const CartPage = () => {
   const { isAuthenticated, setUserCart } = useAuth();
   const [lines, setLines] = useState([]);
-  const [subtotal, setSubtotal] = useState(0);
+  const [summary, setSummary] = useState(EMPTY_SUMMARY);
   const [status, setStatus] = useState('loading');
   const [giftWrap, setGiftWrap] = useState(false);
   const [promoInput, setPromoInput] = useState('');
-  const [promo, setPromo] = useState(null);
   const [promoError, setPromoError] = useState('');
 
   useMobileChrome({ back: true, title: 'Your bag', hideTabbar: isAuthenticated && lines.length > 0 });
@@ -45,7 +51,8 @@ const CartPage = () => {
   const applyCart = (res) => {
     const nextLines = res.data || [];
     setLines(nextLines);
-    setSubtotal(res.subtotal ?? 0);
+    setSummary(res.summary || EMPTY_SUMMARY);
+    setGiftWrap(Boolean(res.giftWrap));
     setUserCart(nextLines);
   };
 
@@ -102,23 +109,38 @@ const CartPage = () => {
     }
   };
 
-  // TODO(#18): promo, shipping and gift wrap totals belong on the server.
-  const count = selectedLines.reduce((n, l) => n + l.qty, 0);
-  const discount = promo ? Math.round(subtotal * promo.rate) : 0;
-  const shipping = !count || subtotal >= FREE_SHIPPING_FROM ? 0 : SHIPPING_FEE;
-  const wrap = giftWrap && count ? GIFT_WRAP : 0;
-  const total = subtotal - discount + shipping + wrap;
+  const { subtotal, count, discount, promoCode, shipping, giftWrap: wrap, total } = summary;
+
+  const handleGiftWrap = async (checked) => {
+    try {
+      const res = await updateCartOptions({ giftWrap: checked });
+      applyCart(res);
+    } catch (err) {
+      console.error(err);
+      toast.error("Couldn't update gift wrap.");
+    }
+  };
 
   const handleApplyPromo = async (e) => {
     e.preventDefault();
     setPromoError('');
     try {
-      const result = await applyPromo(promoInput, subtotal);
-      // Keep the rate, not the amount, so the discount follows the selection.
-      setPromo({ code: result.code, rate: result.discount / subtotal });
+      const res = await applyPromo(promoInput);
+      applyCart(res);
       setPromoInput('');
     } catch (err) {
-      setPromoError(err.message);
+      setPromoError(err.response?.data?.message || "Couldn't apply that code.");
+    }
+  };
+
+  const handleRemovePromo = async () => {
+    setPromoError('');
+    try {
+      const res = await removePromo();
+      applyCart(res);
+    } catch (err) {
+      console.error(err);
+      toast.error("Couldn't remove promo code.");
     }
   };
 
@@ -162,11 +184,11 @@ const CartPage = () => {
         {shipping ? <span>{rupees(shipping)}</span> : <span className="text-success">Free</span>}
       </div>
       {wrap > 0 && <div className="flex justify-between"><span className="text-muted">Gift wrap</span><span>{rupees(wrap)}</span></div>}
-      {promo && (
+      {promoCode && (
         <div className="flex justify-between">
           <span className="text-muted">
-            <span className="hidden lg:inline">Promo </span>{promo.code}
-            <button type="button" onClick={() => setPromo(null)} className="ml-2 text-xs text-accent underline underline-offset-2">remove</button>
+            <span className="hidden lg:inline">Promo </span>{promoCode}
+            <button type="button" onClick={handleRemovePromo} className="ml-2 text-xs text-accent underline underline-offset-2">remove</button>
           </span>
           <span>−{rupees(discount)}</span>
         </div>
@@ -256,10 +278,10 @@ const CartPage = () => {
             })}
 
             <label className="flex cursor-pointer items-center gap-3 border-b border-divider py-4 text-sm lg:border-b-0 lg:py-5">
-              <Checkbox checked={giftWrap} onChange={setGiftWrap} label="Gift wrap" className="size-[22px] lg:size-[15px]" />
+              <Checkbox checked={giftWrap} onChange={handleGiftWrap} label="Gift wrap" className="size-[22px] lg:size-[15px]" />
               <span className="lg:hidden">Gift-wrap in brown paper</span>
               <span className="hidden lg:inline">This is a gift — wrap it in brown paper and leave out the receipt</span>
-              <span className="text-muted">(+{rupees(GIFT_WRAP)})</span>
+              <span className="text-muted">(+{rupees(GIFT_WRAP_LABEL_FEE)})</span>
             </label>
             <Link to="/discover" className="hidden self-start border-b border-current text-sm no-underline lg:inline">← Keep browsing</Link>
           </div>
