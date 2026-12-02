@@ -18,6 +18,7 @@ import DiscoverPage from './pages/DiscoverPage';
 import FavouritesPage from './pages/FavouritesPage';
 import AboutPage from './pages/AboutPage';
 import ProfilePage from './pages/ProfilePage';
+import OrderDetailsPage from './pages/OrderDetailsPage';
 import FinderPage from './pages/FinderPage';
 import NewNotablePage from './pages/NewNotablePage';
 import CollectionsPage from './pages/CollectionsPage';
@@ -104,6 +105,7 @@ function App() {
             <Route path="/favorites" element={<FavouritesPage />} /> {/* Alias */}
             <Route path="/cart" element={<CartPage />} />
             <Route path="/profile" element={<ProfilePage />} />
+            <Route path="/orders/:number" element={<OrderDetailsPage />} />
 
             <Route element={<ProtectedRoute adminOnly={true} />}>
               <Route path="/admin" element={<AdminDashboard />} />

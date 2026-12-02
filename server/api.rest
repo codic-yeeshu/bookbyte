@@ -257,46 +257,40 @@ Authorization: Bearer {{userToken}}
 
 ############# admin specific apis ################
 GET {{orderUrl}}/get-all-orders
-Content-Type: application/json
-# Authorization: Bearer {{userToken}}
 Authorization: Bearer {{adminToken}}
-
-{
-
-}
 
 ###
 
 PUT {{orderUrl}}/update-status/{{orderId}}
 Content-Type: application/json
-# Authorization: Bearer {{userToken}}
 Authorization: Bearer {{adminToken}}
 
 {
-    "status": "Canceled"
+    "status": "shipped"
 }
 
 ###
 
 
 ##################### common apis ##################
-POST {{orderUrl}}/place-order
+POST {{orderUrl}}
 Content-Type: application/json
 Authorization: Bearer {{userToken}}
-# Authorization: Bearer {{adminToken}}
 
 {
-    "order": [{ "_id": "6766d4a42905a337db407214" }]
+    "payment": { "method": "cod" }
 }
 
 ###
-GET {{orderUrl}}/get-order-history
-Content-Type: application/json
+GET {{orderUrl}}?page=1&limit=10
 Authorization: Bearer {{userToken}}
-# Authorization: Bearer {{adminToken}}
 
-{
+###
+GET {{orderUrl}}/BB-20417
+Authorization: Bearer {{userToken}}
 
-}
+###
+GET {{userUrl}}/stats
+Authorization: Bearer {{userToken}}
 
 ###

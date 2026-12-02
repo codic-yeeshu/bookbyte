@@ -16,7 +16,7 @@ test("rankCooccurringIds tallies favourites, cart lines, and orders while exclud
       { favourites: [{ book: b1 }, { book: b2 }, { book: b3 }, "bad-id"], cart: [{ book: b2 }] },
       { favourites: [b1, { book: b3 }], cart: [{ book: b4 }] },
     ],
-    [{ book: b2 }, { book: b1 }],
+    [{ items: [{ book: b2 }, { book: b1 }] }, { book: b1 }],
     [b1]
   );
   assert.deepEqual(ranked, [b2, b3, b4]);

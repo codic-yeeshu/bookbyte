@@ -216,12 +216,12 @@ const AdminDashboard = () => {
                   <div className="flex items-center justify-between">
                     <div className="space-y-1">
                       <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-foreground/40">Order Ref</span>
-                      <p className="font-black font-mono">#{order._id.slice(-8).toUpperCase()}</p>
+                      <p className="font-black font-mono">#{order.number || order._id.slice(-8).toUpperCase()}</p>
                     </div>
                     <div className={clsx(
                       "px-4 py-1.5 rounded-full text-xs font-black uppercase tracking-widest border",
-                      order.status === 'Delivered' ? "bg-green-500/10 text-green-500 border-green-500/20" :
-                        order.status === 'Shipped' ? "bg-blue-500/10 text-blue-500 border-blue-500/20" :
+                      order.status === 'delivered' ? "bg-green-500/10 text-green-500 border-green-500/20" :
+                        order.status === 'shipped' || order.status === 'out-for-delivery' ? "bg-blue-500/10 text-blue-500 border-blue-500/20" :
                           "bg-primary/10 text-primary border-primary/20"
                     )}>
                       {order.status}
@@ -235,7 +235,7 @@ const AdminDashboard = () => {
                       </div>
                       <div className="text-sm">
                         <p className="text-foreground/40 font-bold uppercase text-[9px]">Customer</p>
-                        <p className="font-bold">{order.user?.username || 'Anonymouse'}</p>
+                        <p className="font-bold">{order.user?.username || 'Anonymous'}</p>
                       </div>
                     </div>
                     <div className="flex items-center space-x-3">
@@ -243,8 +243,10 @@ const AdminDashboard = () => {
                         <Truck className="w-4 h-4" />
                       </div>
                       <div className="text-sm">
-                        <p className="text-foreground/40 font-bold uppercase text-[9px]">Items</p>
-                        <p className="font-bold">{order.books?.length || 0} Products</p>
+                        <p className="text-foreground/40 font-bold uppercase text-[9px]">Items & Total</p>
+                        <p className="font-bold">
+                          {(order.items || []).reduce((n, i) => n + (i.qty || 1), 0)} Books · ₹{(order.total ?? 0).toLocaleString('en-IN')}
+                        </p>
                       </div>
                     </div>
                   </div>
@@ -254,9 +256,9 @@ const AdminDashboard = () => {
                   <label className="text-[10px] font-bold uppercase tracking-[0.2em] text-foreground/40 text-center">Update Status</label>
                   <div className="grid grid-cols-3 gap-2">
                     {[
-                      { s: 'Placed', icon: Box },
-                      { s: 'Shipped', icon: Truck },
-                      { s: 'Delivered', icon: CheckCircle }
+                      { s: 'placed', label: 'Placed', icon: Box },
+                      { s: 'shipped', label: 'Shipped', icon: Truck },
+                      { s: 'delivered', label: 'Delivered', icon: CheckCircle }
                     ].map(status => (
                       <button
                         key={status.s}
@@ -267,10 +269,10 @@ const AdminDashboard = () => {
                             ? "bg-primary text-primary-foreground border-primary"
                             : "bg-foreground/5 hover:bg-foreground/10 border-transparent text-foreground/40"
                         )}
-                        title={status.s}
+                        title={status.label}
                       >
                         <status.icon className="w-5 h-5 mb-1" />
-                        <span className="text-[8px] font-black uppercase">{status.s}</span>
+                        <span className="text-[8px] font-black uppercase">{status.label}</span>
                       </button>
                     ))}
                   </div>

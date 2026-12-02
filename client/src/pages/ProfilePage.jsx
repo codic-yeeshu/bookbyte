@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { clsx } from 'clsx';
 import { ChevronRight } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { updateAddress } from '../api/user';
+import { getUserStats, updateAddress } from '../api/user';
 import { getRecentOrders } from '../api/orders';
 import { useAuth } from '../hooks/useAuth';
 import { useTheme } from '../hooks/useTheme';
@@ -18,6 +18,8 @@ const THEME_OPTIONS = [
 
 const STATUS = {
   placed: { label: 'Order placed', tag: 'tag-accent' },
+  packed: { label: 'Packed', tag: 'tag-accent' },
+  shipped: { label: 'On its way', tag: 'tag-accent' },
   'out-for-delivery': { label: 'On its way', tag: 'tag-accent' },
   delivered: { label: 'Delivered', tag: 'tag-neutral' },
   cancelled: { label: 'Cancelled', tag: 'tag-neutral' },
@@ -115,17 +117,29 @@ const ProfilePage = () => {
   const { user, isAuthenticated, setUser, logout } = useAuth();
   const navigate = useNavigate();
   const [orders, setOrders] = useState(null);
+  const [totalOrders, setTotalOrders] = useState(0);
   const [ordersStatus, setOrdersStatus] = useState('loading');
+  const [showingAll, setShowingAll] = useState(false);
+  const [userStats, setUserStats] = useState(null);
 
-  const loadOrders = useCallback(() => {
+  const loadOrders = useCallback((limit = 5) => {
     setOrdersStatus('loading');
-    getRecentOrders()
-      .then((data) => { setOrders(data); setOrdersStatus('ready'); })
+    getRecentOrders({ page: 1, limit })
+      .then(({ data, total }) => {
+        setOrders(data);
+        setTotalOrders(total);
+        setShowingAll(limit > 5);
+        setOrdersStatus('ready');
+      })
       .catch((err) => { console.error(err); setOrdersStatus('error'); });
   }, []);
 
   useEffect(() => {
-    if (isAuthenticated) loadOrders();
+    if (!isAuthenticated) return;
+    loadOrders(5);
+    getUserStats()
+      .then((res) => setUserStats(res))
+      .catch((err) => console.error('Error fetching user stats:', err));
   }, [isAuthenticated, loadOrders]);
 
   if (!isAuthenticated || !user) {
@@ -177,11 +191,10 @@ const ProfilePage = () => {
     return <button key={label} type="button" onClick={onClick} className={className} aria-current={active ? 'page' : undefined}>{label}{mark}</button>;
   };
 
-  // TODO(#19): books bought should count books, not single-book orders; TODO(#13): reviews written.
   const stats = [
-    { v: ordersStatus === 'ready' ? orders.length : '—', k: 'Books bought' },
-    { v: user.favourites?.length ?? 0, k: 'On your shelf' },
-    { v: 0, k: 'Reviews written' },
+    { v: userStats ? userStats.booksBought : '—', k: 'Books bought' },
+    { v: userStats ? userStats.shelfCount : (user.favourites?.length ?? 0), k: 'On your shelf' },
+    { v: userStats ? userStats.reviewsWritten : '—', k: 'Reviews written' },
   ];
 
   return (
@@ -225,13 +238,22 @@ const ProfilePage = () => {
         <section id="orders" className="flex scroll-mt-6 flex-col gap-2.5 lg:gap-4">
           <div className="flex items-baseline justify-between">
             <h2 className="m-0 text-[26px] font-medium lg:text-[34px]">Recent orders</h2>
+            {ordersStatus === 'ready' && !showingAll && totalOrders > orders.length && (
+              <button
+                type="button"
+                onClick={() => loadOrders(50)}
+                className="cursor-pointer border-0 bg-transparent p-0 text-sm text-accent underline underline-offset-4"
+              >
+                See all orders ({totalOrders})
+              </button>
+            )}
           </div>
           {ordersStatus === 'loading' ? (
             <div className="h-28 animate-pulse rounded bg-surface" />
           ) : ordersStatus === 'error' ? (
             <div className="flex flex-col items-start gap-3 border-y border-divider py-6">
               <p className="m-0 text-muted">Couldn't load your orders right now.</p>
-              <button type="button" onClick={loadOrders} className="btn btn-primary">Try again</button>
+              <button type="button" onClick={() => loadOrders(showingAll ? 50 : 5)} className="btn btn-primary">Try again</button>
             </div>
           ) : orders.length === 0 ? (
             <div className="flex flex-col items-start gap-3 border-y border-divider py-6">
@@ -248,28 +270,39 @@ const ProfilePage = () => {
                   </tr>
                 </thead>
                 <tbody>
-                  {orders.slice(0, 5).map((o) => (
-                    <tr key={o._id} className="border-b border-divider hover:bg-ink/[.04]">
-                      <td className="p-2.5 tabular-nums">#{o.number}</td>
-                      <td className="p-2.5">{formatDate(o.createdAt)}</td>
-                      <td className="p-2.5 italic">{titlesLabel(o.titles)}</td>
-                      <td className="p-2.5 tabular-nums">₹{o.total.toLocaleString('en-IN')}</td>
-                      <td className="p-2.5"><span className={`tag ${STATUS[o.status].tag}`}>{STATUS[o.status].label}</span></td>
-                      {/* TODO(#19): order details page. */}
-                      <td className="p-2.5 text-right"><button type="button" onClick={comingSoon('Order details')} className="text-[13px] text-accent underline underline-offset-4">Details</button></td>
-                    </tr>
-                  ))}
+                  {orders.map((o) => {
+                    const badge = STATUS[o.status] || STATUS.placed;
+                    return (
+                      <tr key={o._id} className="border-b border-divider hover:bg-ink/[.04]">
+                        <td className="p-2.5 tabular-nums">#{o.number}</td>
+                        <td className="p-2.5">{formatDate(o.createdAt)}</td>
+                        <td className="p-2.5 italic">{titlesLabel(o.titles)}</td>
+                        <td className="p-2.5 tabular-nums">₹{o.total.toLocaleString('en-IN')}</td>
+                        <td className="p-2.5"><span className={`tag ${badge.tag}`}>{badge.label}</span></td>
+                        <td className="p-2.5 text-right">
+                          <Link to={`/orders/${o.number}`} className="text-[13px] text-accent underline underline-offset-4">Details</Link>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
               <div className="flex flex-col lg:hidden">
-                {orders.slice(0, 5).map((o) => (
-                  <div key={o._id} className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 border-b border-divider py-3.5">
-                    <span className="font-heading text-[19px] font-semibold italic">{titlesLabel(o.titles)}</span>
-                    <span className={`tag ${STATUS[o.status].tag}`}>{STATUS[o.status].label}</span>
-                    <span className="text-xs text-muted tabular-nums">#{o.number} · {formatDate(o.createdAt)}</span>
-                    <span className="justify-self-end text-sm tabular-nums">₹{o.total.toLocaleString('en-IN')}</span>
-                  </div>
-                ))}
+                {orders.map((o) => {
+                  const badge = STATUS[o.status] || STATUS.placed;
+                  return (
+                    <Link
+                      key={o._id}
+                      to={`/orders/${o.number}`}
+                      className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 border-b border-divider py-3.5 text-ink no-underline"
+                    >
+                      <span className="font-heading text-[19px] font-semibold italic">{titlesLabel(o.titles)}</span>
+                      <span className={`tag ${badge.tag}`}>{badge.label}</span>
+                      <span className="text-xs text-muted tabular-nums">#{o.number} · {formatDate(o.createdAt)}</span>
+                      <span className="justify-self-end text-sm tabular-nums">₹{o.total.toLocaleString('en-IN')}</span>
+                    </Link>
+                  );
+                })}
               </div>
             </>
           )}

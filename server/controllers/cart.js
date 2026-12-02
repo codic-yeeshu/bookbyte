@@ -2,6 +2,7 @@ const mongoose = require("mongoose");
 const User = require("../models/user");
 const Book = require("../models/book");
 const Promo = require("../models/promo");
+const Order = require("../models/order");
 const { parsePositiveInt } = require("../utils/parse");
 
 const CART_FORMATS = new Set(["hardcover", "paperback", "ebook"]);
@@ -198,6 +199,15 @@ const computeCartSummary = (
   };
 };
 
+const getPromoUserUsageCount = async (userId, promo) => {
+  if (!promo || typeof promo.perUserLimit !== "number") return 0;
+  return Order.countDocuments({
+    user: userId,
+    promoCode: promo.code,
+    status: { $ne: "cancelled" },
+  });
+};
+
 const loadPopulatedCart = async (userId) => {
   const userData = await User.findById(userId).populate("cart.book").lean();
   if (!userData) return null;
@@ -206,10 +216,11 @@ const loadPopulatedCart = async (userId) => {
   const promo = userData.promoCode
     ? await Promo.findOne({ code: userData.promoCode }).lean()
     : null;
-  // shortcut: perUserLimit uses userUsageCount=0 until orders record promoCode in #19
+  const userUsageCount = await getPromoUserUsageCount(userId, promo);
   const summary = computeCartSummary(data, {
     promo,
     giftWrap: Boolean(userData.giftWrap),
+    userUsageCount,
   });
 
   return {
@@ -497,8 +508,8 @@ const applyCartPromo = async (req, res) => {
       return res.status(400).json({ message: "Select at least one book to apply a promo code" });
     }
 
-    // shortcut: perUserLimit uses userUsageCount=0 until orders record promoCode in #19
-    const evaluated = evaluatePromo(promo, subtotal);
+    const userUsageCount = await getPromoUserUsageCount(id, promo);
+    const evaluated = evaluatePromo(promo, subtotal, { userUsageCount });
     if (evaluated.error) {
       return res.status(400).json({ message: evaluated.error });
     }
@@ -507,6 +518,7 @@ const applyCartPromo = async (req, res) => {
     const summary = computeCartSummary(data, {
       promo,
       giftWrap: Boolean(userData.giftWrap),
+      userUsageCount,
     });
 
     return res.status(200).json({

@@ -129,8 +129,8 @@ const createReview = async (req, res) => {
 
     const hasDelivered = await Order.exists({
       user: req.user.id,
-      book: id,
-      status: "Delivered",
+      status: { $in: ["delivered", "Delivered"] },
+      $or: [{ "items.book": id }, { book: id }],
     });
 
     const created = await Review.create({
