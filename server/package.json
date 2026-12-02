@@ -5,8 +5,7 @@
   "type": "commonjs",
   "scripts": {
     "start": "node app.js",
-    "dev": "node --watch app.js",
-    "backfill": "node scripts/backfill.js"
+    "dev": "node --watch app.js"
   },
   "keywords": [],
   "author": "",
