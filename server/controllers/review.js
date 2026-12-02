@@ -2,18 +2,11 @@ const mongoose = require("mongoose");
 const Review = require("../models/review");
 const Book = require("../models/book");
 const Order = require("../models/order");
+const { parsePositiveInt } = require("../utils/parse");
 
 const MAX_QUOTE_LEN = 500;
 const DEFAULT_LIMIT = 10;
 const MAX_LIMIT = 50;
-
-const parsePositiveInt = (raw, fallback) => {
-  if (raw === undefined || raw === null || raw === "") return { value: fallback };
-  if (typeof raw === "boolean") return { invalid: true };
-  const value = Number(raw);
-  if (!Number.isInteger(value) || value < 1) return { invalid: true };
-  return { value };
-};
 
 const extractReviewFields = (body = {}, { partial = false } = {}) => {
   const fields = {};

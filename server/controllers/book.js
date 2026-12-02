@@ -1,5 +1,6 @@
 const mongoose = require("mongoose");
 const Book = require("../models/book");
+const { parsePositiveInt } = require("../utils/parse");
 
 const FORMATS = new Set(["paperback", "hardcover", "ebook", "audiobook"]);
 const DEFAULT_LIMIT = 24;
@@ -11,13 +12,6 @@ const parseOptionalNumber = (raw) => {
   if (raw === undefined || raw === null || raw === "") return { present: false };
   const value = Number(raw);
   return Number.isFinite(value) ? { present: true, value } : { present: true, invalid: true };
-};
-
-const parsePositiveInt = (raw, fallback) => {
-  if (raw === undefined || raw === null || raw === "") return { value: fallback };
-  const value = Number(raw);
-  if (!Number.isInteger(value) || value < 1) return { invalid: true };
-  return { value };
 };
 
 const normalizeStringList = (raw, { lowercase = false } = {}) => {
