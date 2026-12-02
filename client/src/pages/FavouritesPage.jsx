@@ -3,9 +3,10 @@ import { Link } from 'react-router-dom';
 import { Heart } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { getFavouriteBooks, removeBookFromFavourite } from '../api/favourite';
-import { addBookToCart } from '../api/cart';
+import { addToCart } from '../api/cart';
 import { withFavouriteExtras } from '../mocks/favourites';
 import { useAuth } from '../hooks/useAuth';
+import { useBag } from '../hooks/useBag';
 import BookCover from '../components/BookCover';
 
 // Mockups 1e (desktop) and 2d (mobile).
@@ -78,7 +79,8 @@ const RowActions = ({ inBag, onRemove, onMove, title, compact = false }) => (
 );
 
 const FavouritesPage = () => {
-  const { user, isAuthenticated, addToUserCart, removeFromUserFavourites } = useAuth();
+  const { isAuthenticated, setUserCart, removeFromUserFavourites } = useAuth();
+  const { isInBag } = useBag();
   const [books, setBooks] = useState([]);
   const [status, setStatus] = useState('loading');
   const [view, setView] = useState('all');
@@ -100,7 +102,7 @@ const FavouritesPage = () => {
       });
   }, [isAuthenticated]);
 
-  const inBag = (id) => !!user?.cart?.includes(id);
+  const inBag = (id) => isInBag(id);
 
   const remove = async (book, { quiet = false } = {}) => {
     await removeBookFromFavourite(book._id);
@@ -115,8 +117,8 @@ const FavouritesPage = () => {
   const handleMove = async (book) => {
     try {
       if (!inBag(book._id)) {
-        await addBookToCart(book._id);
-        addToUserCart(book._id);
+        const res = await addToCart({ bookId: book._id, qty: 1 });
+        if (Array.isArray(res.data)) setUserCart(res.data);
       }
       await remove(book, { quiet: true });
       toast.success(`Moved ${book.title} to your bag.`);
@@ -132,8 +134,18 @@ const FavouritesPage = () => {
       toast('Everything here is already in your bag.');
       return;
     }
-    const results = await Promise.allSettled(toAdd.map((b) => addBookToCart(b._id).then(() => addToUserCart(b._id))));
-    const added = results.filter((r) => r.status === 'fulfilled').length;
+    let added = 0;
+    let latestCart = null;
+    for (const b of toAdd) {
+      try {
+        const res = await addToCart({ bookId: b._id, qty: 1 });
+        if (Array.isArray(res.data)) latestCart = res.data;
+        added++;
+      } catch (err) {
+        console.error(err);
+      }
+    }
+    if (latestCart) setUserCart(latestCart);
     if (added) toast.success(`Added ${added} ${added === 1 ? 'book' : 'books'} to your bag.`);
     if (added < toAdd.length) toast.error(`${toAdd.length - added} couldn't be added.`);
   };

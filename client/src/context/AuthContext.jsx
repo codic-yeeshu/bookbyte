@@ -49,12 +49,8 @@ export const AuthProvider = ({ children }) => {
     setUser(userData);
   };
 
-  const addToUserCart = (id) => {
-    if (user) setUser({ ...user, cart: [...(user.cart || []), id] });
-  };
-
-  const removeFromUserCart = (id) => {
-    if (user) setUser({ ...user, cart: (user.cart || []).filter(item => item !== id) });
+  const setUserCart = (cartLines) => {
+    setUser((prev) => (prev ? { ...prev, cart: cartLines } : prev));
   };
 
   const addToUserFavourites = (id) => {
@@ -74,8 +70,7 @@ export const AuthProvider = ({ children }) => {
     logout,
     register,
     setUser,
-    addToUserCart,
-    removeFromUserCart,
+    setUserCart,
     addToUserFavourites,
     removeFromUserFavourites
   };

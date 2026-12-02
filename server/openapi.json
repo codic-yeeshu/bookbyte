@@ -107,7 +107,7 @@
           "avatar": { "type": "string" },
           "role": { "type": "string", "enum": ["user", "admin"] },
           "favourites": { "type": "array", "items": { "type": "string" } },
-          "cart": { "type": "array", "items": { "type": "string" } },
+          "cart": { "type": "array", "items": { "$ref": "#/components/schemas/CartLine" } },
           "orders": { "type": "array", "items": { "type": "string" } },
           "createdAt": { "type": "string", "format": "date-time" },
           "updatedAt": { "type": "string", "format": "date-time" }
@@ -132,6 +132,28 @@
         "required": ["bookId"],
         "properties": {
           "bookId": { "type": "string", "example": "6766d4a42905a337db407214" }
+        }
+      },
+      "CartLine": {
+        "type": "object",
+        "properties": {
+          "_id": { "type": "string", "description": "Cart line ID" },
+          "book": { "$ref": "#/components/schemas/Book" },
+          "format": { "type": "string", "enum": ["hardcover", "paperback", "ebook"] },
+          "qty": { "type": "integer", "minimum": 1, "example": 1 },
+          "selected": { "type": "boolean", "example": true },
+          "unitPrice": { "type": "number", "example": 299 },
+          "lineTotal": { "type": "number", "example": 299 },
+          "addedAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "CartResponse": {
+        "type": "object",
+        "properties": {
+          "status": { "type": "string", "example": "Success" },
+          "message": { "type": "string" },
+          "data": { "type": "array", "items": { "$ref": "#/components/schemas/CartLine" } },
+          "subtotal": { "type": "number", "description": "Subtotal computed over selected lines only", "example": 598 }
         }
       },
       "GenreInput": {
@@ -663,23 +685,17 @@
         }
       }
     },
-    "/api/cart/get-user-cart": {
+    "/api/cart": {
       "get": {
         "tags": ["Cart"],
-        "summary": "Get books in the authenticated user's cart",
+        "summary": "Get populated cart lines and selected-only subtotal",
         "security": [{ "bearerAuth": [] }],
         "responses": {
           "200": {
-            "description": "User cart books",
+            "description": "Cart lines and subtotal",
             "content": {
               "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "status": { "type": "string", "example": "Success" },
-                    "data": { "type": "array", "items": { "$ref": "#/components/schemas/Book" } }
-                  }
-                }
+                "schema": { "$ref": "#/components/schemas/CartResponse" }
               }
             }
           },
@@ -688,53 +704,129 @@
         }
       }
     },
-    "/api/cart/add-book-to-cart": {
+    "/api/cart/add": {
       "put": {
         "tags": ["Cart"],
-        "summary": "Add a book to the authenticated user's cart",
+        "summary": "Add a book line to cart (increments qty if { book, format } exists)",
         "security": [{ "bearerAuth": [] }],
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
-              "schema": { "$ref": "#/components/schemas/BookIdBody" }
+              "schema": {
+                "type": "object",
+                "required": ["bookId"],
+                "properties": {
+                  "bookId": { "type": "string", "example": "6766d4a42905a337db407214" },
+                  "format": { "type": "string", "enum": ["hardcover", "paperback", "ebook"] },
+                  "qty": { "type": "integer", "minimum": 1, "maximum": 99, "default": 1 }
+                }
+              }
             }
           }
         },
         "responses": {
           "200": {
-            "description": "Added or already in cart",
+            "description": "Updated cart lines and subtotal",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/MsgResponse" }
+                "schema": { "$ref": "#/components/schemas/CartResponse" }
               }
             }
           },
           "400": { "$ref": "#/components/responses/BadRequest" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
-          "403": { "$ref": "#/components/responses/Unauthorized" }
+          "403": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
         }
       }
     },
-    "/api/cart/remove-book-from-cart": {
-      "put": {
+    "/api/cart/line/{lineId}": {
+      "patch": {
         "tags": ["Cart"],
-        "summary": "Remove a book from the authenticated user's cart",
+        "summary": "Update a cart line's quantity, selection, or format",
         "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "lineId", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
-              "schema": { "$ref": "#/components/schemas/BookIdBody" }
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "qty": { "type": "integer", "minimum": 1, "maximum": 99 },
+                  "selected": { "type": "boolean" },
+                  "format": { "type": "string", "enum": ["hardcover", "paperback", "ebook"] }
+                }
+              }
             }
           }
         },
         "responses": {
           "200": {
-            "description": "Removed from cart",
+            "description": "Updated cart lines and subtotal",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/MsgResponse" }
+                "schema": { "$ref": "#/components/schemas/CartResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "delete": {
+        "tags": ["Cart"],
+        "summary": "Remove a single cart line",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "lineId", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated cart lines and subtotal",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CartResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/cart/select-all": {
+      "patch": {
+        "tags": ["Cart"],
+        "summary": "Select or deselect all cart lines",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["selected"],
+                "properties": {
+                  "selected": { "type": "boolean" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated cart lines and subtotal",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CartResponse" }
               }
             }
           },

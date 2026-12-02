@@ -180,8 +180,7 @@ const BookDetails = () => {
   const reviewTotal = reviews?.total ?? 0;
   const tabs = ['Synopsis & details', `Reviews (${reviewTotal})`, 'About the author'];
 
-  // TODO(#14): the cart stores one copy per book, with no edition — send qty + format once it can.
-  const handleAdd = () => addToBag(_id);
+  const handleAdd = () => addToBag(_id, { format: selected.format, qty });
 
   const favButton = (className) => (
     <button
