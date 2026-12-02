@@ -26,6 +26,30 @@ const cartLineSchema = new mongoose.Schema({
   },
 });
 
+const favouriteSchema = new mongoose.Schema(
+  {
+    book: {
+      type: mongoose.Types.ObjectId,
+      ref: "books",
+      required: true,
+    },
+    savedAt: {
+      type: Date,
+      default: Date.now,
+    },
+    list: {
+      type: String,
+      enum: ["saved", "want-to-read"],
+      default: "saved",
+    },
+    stockAtSave: {
+      type: Number,
+      min: 0,
+    },
+  },
+  { _id: false }
+);
+
 const user = new mongoose.Schema(
   {
     username: {
@@ -55,12 +79,13 @@ const user = new mongoose.Schema(
       default: "user",
       enum: ["user", "admin"],
     },
-    favourites: [
-      {
-        type: mongoose.Types.ObjectId,
-        ref: "books",
-      },
-    ],
+    favourites: {
+      type: [favouriteSchema],
+      default: [],
+    },
+    lastSeenFavouritesAt: {
+      type: Date,
+    },
     cart: {
       type: [cartLineSchema],
       default: [],
@@ -75,7 +100,7 @@ const user = new mongoose.Schema(
   { timestamps: true }
 );
 
-user.index({ favourites: 1 });
+user.index({ "favourites.book": 1 });
 user.index({ "cart.book": 1 });
 
 const User = mongoose.model("user", user);

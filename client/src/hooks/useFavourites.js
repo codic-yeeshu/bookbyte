@@ -2,11 +2,13 @@ import toast from 'react-hot-toast';
 import { addBookToFavourite, removeBookFromFavourite } from '../api/favourite';
 import { useAuth } from './useAuth';
 
+const favBookId = (item) => (typeof item === 'string' ? item : item?.book?._id || item?.book);
+
 // Shared favourite toggle: auth check, API call, optimistic context update, toasts.
 export const useFavourites = () => {
   const { user, isAuthenticated, addToUserFavourites, removeFromUserFavourites } = useAuth();
 
-  const isFavourite = (bookId) => !!user?.favourites?.includes(bookId);
+  const isFavourite = (bookId) => (user?.favourites || []).some((item) => favBookId(item) === bookId);
 
   const toggleFavourite = async (bookId) => {
     if (!isAuthenticated) {

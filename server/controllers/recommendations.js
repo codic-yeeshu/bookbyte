@@ -51,7 +51,7 @@ const rankCooccurringIds = (users, orders, excludeIds) => {
   };
 
   for (const u of users) {
-    for (const fav of u.favourites || []) bump(fav);
+    for (const fav of u.favourites || []) bump(fav?.book ?? fav);
     for (const line of u.cart || []) bump(line?.book ?? line);
   }
   for (const o of orders) {
@@ -180,7 +180,13 @@ const scoreFinderBooks = (
 const findCooccurringBookIds = async (seedBookIds) => {
   const oids = seedBookIds.map((id) => new mongoose.Types.ObjectId(id));
   const [users, orderUserIds] = await Promise.all([
-    User.find({ $or: [{ favourites: { $in: oids } }, { "cart.book": { $in: oids } }] })
+    User.find({
+      $or: [
+        { "favourites.book": { $in: oids } },
+        { favourites: { $in: oids } },
+        { "cart.book": { $in: oids } },
+      ],
+    })
       .select("favourites cart.book")
       .limit(COOCCURRENCE_USER_CAP)
       .lean(),

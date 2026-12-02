@@ -189,6 +189,28 @@ const getCart = async (req, res) => {
   }
 };
 
+const upsertCartLine = (userData, book, { format, qty = 1, incrementExisting = true } = {}) => {
+  const resolvedFormat = format || defaultFormatForBook(book);
+  const existing = userData.cart.find(
+    (line) => String(line.book) === String(book._id) && line.format === resolvedFormat
+  );
+
+  if (existing) {
+    if (incrementExisting) {
+      existing.qty = Math.min(existing.qty + qty, MAX_QTY);
+    }
+    existing.selected = true;
+  } else {
+    userData.cart.push({
+      book: book._id,
+      format: resolvedFormat,
+      qty,
+      selected: true,
+      addedAt: new Date(),
+    });
+  }
+};
+
 const addToCart = async (req, res) => {
   try {
     const parsed = parseAddPayload(req.body);
@@ -204,23 +226,7 @@ const addToCart = async (req, res) => {
     if (!userData) return res.status(404).json({ message: "User not found" });
     if (!book) return res.status(404).json({ message: "Book not found" });
 
-    const format = parsed.format || defaultFormatForBook(book);
-    const existing = userData.cart.find(
-      (line) => String(line.book) === String(parsed.bookId) && line.format === format
-    );
-
-    if (existing) {
-      existing.qty = Math.min(existing.qty + parsed.qty, MAX_QTY);
-      existing.selected = true;
-    } else {
-      userData.cart.push({
-        book: parsed.bookId,
-        format,
-        qty: parsed.qty,
-        selected: true,
-        addedAt: new Date(),
-      });
-    }
+    upsertCartLine(userData, book, { format: parsed.format, qty: parsed.qty });
 
     await userData.save();
     const cart = await loadPopulatedCart(id);
@@ -355,6 +361,8 @@ module.exports = {
   deleteCartLine,
   selectAllCart,
   normalizeLegacyCart,
+  loadPopulatedCart,
+  upsertCartLine,
   normalizeFormat,
   defaultFormatForBook,
   resolveLinePrice,
