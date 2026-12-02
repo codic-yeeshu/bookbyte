@@ -5,7 +5,6 @@ import { Heart, RotateCcw, Truck } from 'lucide-react';
 import { getBookById } from '../api/books';
 import { getBookReviews } from '../api/reviews';
 import { getAlsoShelved } from '../api/recommendations';
-import { authorSlug, getAuthorBySlug } from '../api/authors';
 import { useBag } from '../hooks/useBag';
 import { useFavourites } from '../hooks/useFavourites';
 import { useMobileChrome } from '../context/MobileChromeContext';
@@ -112,7 +111,6 @@ const BookDetails = () => {
   const [status, setStatus] = useState('loading');
   const [reviews, setReviews] = useState(null);
   const [alsoShelved, setAlsoShelved] = useState([]);
-  const [authorProfile, setAuthorProfile] = useState(null);
   const [edition, setEdition] = useState(0);
   const [qty, setQty] = useState(1);
   const [tab, setTab] = useState(0);
@@ -126,7 +124,6 @@ const BookDetails = () => {
     setStatus('loading');
     setReviews(null);
     setAlsoShelved([]);
-    setAuthorProfile(null);
     setEdition(0);
     setQty(1);
     setTab(0);
@@ -139,14 +136,6 @@ const BookDetails = () => {
         setStatus('ready');
         getBookReviews(b).then((r) => !cancelled && setReviews(r)).catch(() => {});
         getAlsoShelved(b).then((r) => !cancelled && setAlsoShelved(r.data)).catch(() => {});
-        if (b.authorRef && typeof b.authorRef === 'object') {
-          setAuthorProfile(b.authorRef);
-        } else {
-          const slug = authorSlug(b.author);
-          if (slug) {
-            getAuthorBySlug(slug).then((r) => !cancelled && setAuthorProfile(r.data)).catch(() => {});
-          }
-        }
       })
       .catch((err) => {
         console.error(err);
@@ -178,6 +167,7 @@ const BookDetails = () => {
   }
 
   const { _id, title, subtitle, author, language, tags = [] } = book;
+  const authorProfile = book.authorRef && typeof book.authorRef === 'object' ? book.authorRef : null;
   const genreSlug = book.genres?.[0];
   const genre = genreName(genreSlug);
   const editions = book.editions?.length

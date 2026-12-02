@@ -2,6 +2,7 @@ const mongoose = require("mongoose");
 const Book = require("../models/book");
 const Author = require("../models/author");
 const { escapeRegex, parsePositiveInt } = require("../utils/parse");
+const { toSlug } = require("../utils/slug");
 
 const FORMATS = new Set(["paperback", "hardcover", "ebook", "audiobook"]);
 const DEFAULT_LIMIT = 24;
@@ -366,8 +367,13 @@ const getBookById = async (req, res) => {
     const { bookid } = req.params;
     if (!mongoose.Types.ObjectId.isValid(bookid))
       return res.status(400).json({ message: "Invalid book ID" });
-    const book = await Book.findById(bookid).populate("authorRef");
+    const book = await Book.findById(bookid).populate("authorRef").lean();
     if (!book) return res.status(404).json({ message: "Book not found." });
+
+    if (!book.authorRef && book.author) {
+      const slug = toSlug(book.author);
+      if (slug) book.authorRef = await Author.findOne({ slug }).lean();
+    }
 
     res.json({ status: "Success", data: book });
   } catch (error) {

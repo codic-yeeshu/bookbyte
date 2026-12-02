@@ -1,14 +1,5 @@
 import api from './axios';
 
-export const authorSlug = (name = '') =>
-  String(name)
-    .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-
 export const getAuthors = async () => {
   const response = await api.get('/author');
   return response.data;
