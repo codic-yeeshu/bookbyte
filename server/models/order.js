@@ -19,5 +19,8 @@ const order = new mongoose.Schema(
   { timestamps: true }
 );
 
+order.index({ book: 1, user: 1 });
+order.index({ user: 1, book: 1 });
+
 const Order = mongoose.model("order", order);
 module.exports = Order;

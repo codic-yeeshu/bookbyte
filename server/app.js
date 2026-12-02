@@ -21,6 +21,7 @@ const { newsletterRouter } = require("./routes/newsletter");
 const { genreRouter } = require("./routes/genre");
 const { curationRouter } = require("./routes/curation");
 const { reviewRouter } = require("./routes/review");
+const { recommendationsRouter } = require("./routes/recommendations");
 
 app.get("/", (req, res) => {
   console.log("ping fired")
@@ -47,6 +48,7 @@ app.use("/api/newsletter", newsletterRouter);
 app.use("/api/genre", genreRouter);
 app.use("/api/curation", curationRouter);
 app.use("/api/review", reviewRouter);
+app.use("/api/recommendations", recommendationsRouter);
 
 app.listen(PORT, () => {
   console.log(`SERVER IS UP ON PORT ${PORT}`, `http://localhost:${PORT}`);

@@ -10,6 +10,7 @@ const {
 } = require("../controllers/book");
 const { authenticateToken } = require("../middlewares/userAuth");
 const { getBookReviews, createReview } = require("../controllers/review");
+const { getAlsoShelved } = require("../controllers/recommendations");
 
 // add book --admin
 bookRouter.post("/add-book", authenticateToken, addBook);
@@ -35,5 +36,8 @@ bookRouter.get("/get-book-by-id/:bookid", getBookById);
 // book reviews
 bookRouter.get("/:id/reviews", getBookReviews);
 bookRouter.post("/:id/reviews", authenticateToken, createReview);
+
+// recommendations
+bookRouter.get("/:id/also-shelved", getAlsoShelved);
 
 module.exports = { bookRouter };

@@ -18,6 +18,7 @@
     { "name": "Genres" },
     { "name": "Curation" },
     { "name": "Reviews" },
+    { "name": "Recommendations" },
     { "name": "Cart" },
     { "name": "Favourites" },
     { "name": "Orders" },
@@ -1669,6 +1670,83 @@
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Unauthorized" },
           "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/book/{id}/also-shelved": {
+      "get": {
+        "tags": ["Recommendations"],
+        "summary": "Get 'Readers also shelved' book recommendations",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" }, "description": "MongoDB ObjectId of the book" },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 24, "default": 6 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Recommended books ranked by co-occurrence with same-genre fallback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "string", "example": "Success" },
+                    "data": { "type": "array", "items": { "$ref": "#/components/schemas/Book" } }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/recommendations/finder": {
+      "post": {
+        "tags": ["Recommendations"],
+        "summary": "Rank books matching Book Finder answers",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "genres": { "type": "array", "items": { "type": "string" }, "example": ["classics", "fantasy"] },
+                  "authors": { "type": "array", "items": { "type": "string" }, "example": ["George Eliot"] },
+                  "format": { "type": "string", "enum": ["print", "ebook", "either"] },
+                  "length": { "type": "string", "nullable": true, "enum": ["weekend", "weeks", "long"] }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Ranked matches with reasons",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "string", "example": "Success" },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "book": { "$ref": "#/components/schemas/Book" },
+                          "reasons": { "type": "array", "items": { "type": "string" } }
+                        }
+                      }
+                    },
+                    "total": { "type": "integer", "example": 8 }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" }
         }
       }
     },

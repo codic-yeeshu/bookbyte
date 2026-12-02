@@ -52,13 +52,13 @@ const Question = ({ n, title, mobileTitle, hint, children }) => (
   </div>
 );
 
-const MatchRow = ({ book }) => (
+const MatchRow = ({ book, reasons = [] }) => (
   <Link to={`/book/${book._id}`} className="grid grid-cols-[40px_1fr_auto] items-center gap-3.5 border-b border-divider py-3 text-ink no-underline lg:grid-cols-[52px_1fr_auto]">
     <BookCover book={book} shadow="none" className="shadow-sm" />
     <div className="flex min-w-0 flex-col gap-px">
       <span className="truncate font-heading text-[17px] leading-[1.1] font-semibold lg:text-[19px]">{book.title}</span>
       <span className="hidden truncate text-xs text-muted italic lg:block">{book.author}</span>
-      {book.reasons.length > 0 && <span className="truncate text-[11px] text-accent-ink">Matches: {book.reasons.join(' · ')}</span>}
+      {reasons.length > 0 && <span className="truncate text-[11px] text-accent-ink">Matches: {reasons.join(' · ')}</span>}
     </div>
     <span className="font-heading text-[17px] tabular-nums lg:text-[19px]">₹{book.price}</span>
   </Link>
@@ -67,6 +67,7 @@ const MatchRow = ({ book }) => (
 const FinderPage = () => {
   const [books, setBooks] = useState([]);
   const [genreList, setGenreList] = useState([]);
+  const [matches, setMatches] = useState([]);
   const [status, setStatus] = useState('loading');
   const [answers, setAnswers] = useState(EMPTY);
   const [showAll, setShowAll] = useState(false);
@@ -74,22 +75,32 @@ const FinderPage = () => {
   useMobileChrome({ back: true, title: 'Book finder', hideTabbar: true });
 
   useEffect(() => {
-    getAllBooks({ limit: 100 })
-      .then((res) => {
-        setBooks(res.data || []);
-        setStatus('ready');
-      })
-      .catch((err) => { console.error(err); setStatus('error'); });
+    getAllBooks({ limit: 100 }).then((res) => setBooks(res.data || [])).catch(() => {});
     getGenres().then((res) => setGenreList(res.data || [])).catch(() => {});
   }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    setStatus('loading');
+    findBooks(answers)
+      .then((res) => {
+        if (cancelled) return;
+        setMatches(res.data || []);
+        setStatus('ready');
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        console.error(err);
+        setStatus('error');
+      });
+    return () => { cancelled = true; };
+  }, [answers]);
 
   const authors = useMemo(() => {
     const counts = {};
     books.forEach((b) => { counts[b.author] = (counts[b.author] || 0) + 1; });
     return Object.keys(counts).sort((a, b) => counts[b] - counts[a]).slice(0, AUTHOR_COUNT);
   }, [books]);
-
-  const matches = useMemo(() => findBooks(books, answers), [books, answers]);
 
   const toggleIn = (key, value) => setAnswers((a) => ({
     ...a,
@@ -111,7 +122,9 @@ const FinderPage = () => {
     if (status === 'loading') return <div className="mt-3 h-40 animate-pulse rounded bg-surface" />;
     if (status === 'error') return <p className="m-0 mt-3 text-sm text-muted italic">Couldn't load the shelves right now.</p>;
     if (!matches.length) return <p className="m-0 mt-3 text-sm text-muted italic">No exact matches yet — try loosening a choice.</p>;
-    return (showAll ? matches : matches.slice(0, limit)).map((b) => <MatchRow key={b._id} book={b} />);
+    return (showAll ? matches : matches.slice(0, limit)).map(({ book, reasons }) => (
+      <MatchRow key={book._id} book={book} reasons={reasons} />
+    ));
   };
 
   return (
