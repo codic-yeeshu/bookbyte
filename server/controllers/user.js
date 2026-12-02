@@ -1,10 +1,11 @@
 const user = require("../models/user");
 const { normalizeLegacyCart } = require("./cart");
+const { normalizeLegacyFavourites } = require("./favourite");
 
 const getUserInfo = async (req, res) => {
   try {
     const { id } = req.user;
-    await normalizeLegacyCart(id);
+    await Promise.all([normalizeLegacyCart(id), normalizeLegacyFavourites(id)]);
 
     const data = await user.findById(id).select("-password");
     return res.status(200).json(data);

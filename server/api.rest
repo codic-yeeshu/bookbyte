@@ -227,9 +227,21 @@ Content-Type: application/json
 Authorization: Bearer {{userToken}}
 # Authorization: Bearer {{adminToken}}
 
-{
+###
+PATCH {{favouriteUrl}}/{{bookId}}
+Content-Type: application/json
+Authorization: Bearer {{userToken}}
 
+{
+    "list": "want-to-read"
 }
+
+###
+POST {{favouriteUrl}}/{{bookId}}/move-to-bag
+Content-Type: application/json
+Authorization: Bearer {{userToken}}
+
+{}
 ###
 
 

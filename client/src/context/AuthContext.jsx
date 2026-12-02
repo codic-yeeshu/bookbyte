@@ -53,12 +53,26 @@ export const AuthProvider = ({ children }) => {
     setUser((prev) => (prev ? { ...prev, cart: cartLines } : prev));
   };
 
+  const favBookId = (item) => (typeof item === 'string' ? item : item?.book?._id || item?.book);
+
   const addToUserFavourites = (id) => {
-    if (user) setUser({ ...user, favourites: [...(user.favourites || []), id] });
+    setUser((prev) => {
+      if (!prev) return prev;
+      const list = prev.favourites || [];
+      if (list.some((item) => favBookId(item) === id)) return prev;
+      return {
+        ...prev,
+        favourites: [...list, { book: id, savedAt: new Date().toISOString(), list: 'saved' }],
+      };
+    });
   };
 
   const removeFromUserFavourites = (id) => {
-    if (user) setUser({ ...user, favourites: (user.favourites || []).filter(item => item !== id) });
+    setUser((prev) =>
+      prev
+        ? { ...prev, favourites: (prev.favourites || []).filter((item) => favBookId(item) !== id) }
+        : prev
+    );
   };
 
   const value = {

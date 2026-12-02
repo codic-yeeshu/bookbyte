@@ -2,9 +2,13 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Heart } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { getFavouriteBooks, removeBookFromFavourite } from '../api/favourite';
+import {
+  getFavouriteBooks,
+  moveFavouriteToBag,
+  removeBookFromFavourite,
+  updateFavouriteList,
+} from '../api/favourite';
 import { addToCart } from '../api/cart';
-import { withFavouriteExtras } from '../mocks/favourites';
 import { useAuth } from '../hooks/useAuth';
 import { useBag } from '../hooks/useBag';
 import BookCover from '../components/BookCover';
@@ -16,6 +20,30 @@ const VIEWS = [
   { label: 'Want to read', value: 'want-to-read' },
   { label: 'On sale', value: 'on-sale' },
 ];
+
+const formatSavedAt = (savedAt) => {
+  if (!savedAt) return 'recently';
+  const date = new Date(savedAt);
+  if (Number.isNaN(date.getTime())) return 'recently';
+  const days = Math.floor((Date.now() - date.getTime()) / 86_400_000);
+  if (days <= 0) return 'today';
+  if (days === 1) return 'yesterday';
+  if (days < 7) return `${days} days ago`;
+  if (days < 14) return 'last week';
+  return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' }).format(date);
+};
+
+const normalizeFavouriteItem = (entry) => {
+  const book = entry?.book && typeof entry.book === 'object' ? entry.book : entry;
+  return {
+    ...book,
+    savedAt: entry?.savedAt || null,
+    savedLabel: formatSavedAt(entry?.savedAt),
+    list: entry?.list === 'want-to-read' ? 'want-to-read' : 'saved',
+    onSale: Boolean(entry?.onSale),
+    backInStock: Boolean(entry?.backInStock),
+  };
+};
 
 const matchesView = (book, view) => {
   if (view === 'want-to-read') return book.list === 'want-to-read';
@@ -36,31 +64,57 @@ const Header = ({ subtitle, children }) => (
   </div>
 );
 
-const FavouriteRow = ({ book, inBag, onRemove, onMove }) => (
-  <div className="grid grid-cols-[76px_1fr] gap-4 border-b border-divider py-[18px] lg:grid-cols-[110px_1fr_auto] lg:items-center lg:gap-6 lg:py-6">
-    <Link to={`/book/${book._id}`} aria-label={book.title}><BookCover book={book} /></Link>
-    <div className="flex flex-col gap-[3px] lg:gap-1">
-      {(book.genre || book.genres?.[0]) && (
-        <span className="text-[10px] tracking-[.12em] text-accent-ink uppercase lg:text-[11px]">
-          {book.genre || book.genres[0].replace(/-/g, ' ')}
-        </span>
-      )}
-      <Link to={`/book/${book._id}`} className="font-heading text-[21px] leading-[1.1] font-semibold text-ink no-underline lg:text-[26px]">{book.title}</Link>
-      <span className="text-[13px] text-muted italic lg:text-sm">{book.author}</span>
-      <span className="mt-1.5 hidden text-xs text-muted lg:inline">
-        Saved {book.savedLabel}{book.backInStock && <span className="text-success"> · back in stock</span>}
-      </span>
-      <div className="mt-auto flex items-center justify-between pt-2 lg:hidden">
-        <span className="font-heading text-[21px] tabular-nums">₹{book.price}</span>
-        <RowActions inBag={inBag} onRemove={onRemove} onMove={onMove} title={book.title} compact />
+const FavouriteRow = ({ book, inBag, onRemove, onMove, onToggleList }) => {
+  const isWantToRead = book.list === 'want-to-read';
+  return (
+    <div className="grid grid-cols-[76px_1fr] gap-4 border-b border-divider py-[18px] lg:grid-cols-[110px_1fr_auto] lg:items-center lg:gap-6 lg:py-6">
+      <Link to={`/book/${book._id}`} aria-label={book.title}><BookCover book={book} /></Link>
+      <div className="flex flex-col gap-[3px] lg:gap-1">
+        {(book.genre || book.genres?.[0]) && (
+          <span className="text-[10px] tracking-[.12em] text-accent-ink uppercase lg:text-[11px]">
+            {book.genre || book.genres[0].replace(/-/g, ' ')}
+          </span>
+        )}
+        <Link to={`/book/${book._id}`} className="font-heading text-[21px] leading-[1.1] font-semibold text-ink no-underline lg:text-[26px]">{book.title}</Link>
+        <span className="text-[13px] text-muted italic lg:text-sm">{book.author}</span>
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
+          <span className="hidden lg:inline">
+            Saved {book.savedLabel}{book.backInStock && <span className="text-success"> · back in stock</span>}
+          </span>
+          <span className="hidden lg:inline">·</span>
+          <button
+            type="button"
+            onClick={onToggleList}
+            aria-pressed={isWantToRead}
+            className={`cursor-pointer border-0 bg-transparent p-0 text-xs underline-offset-2 hover:underline ${
+              isWantToRead ? 'text-accent-ink font-medium' : 'text-muted'
+            }`}
+          >
+            {isWantToRead ? 'Want to read ✓' : '+ Want to read'}
+          </button>
+        </div>
+        <div className="mt-auto flex items-center justify-between pt-2 lg:hidden">
+          <div className="flex items-baseline gap-1.5">
+            <span className="font-heading text-[21px] tabular-nums">₹{book.price}</span>
+            {book.onSale && book.mrp > book.price && (
+              <span className="text-xs text-muted line-through tabular-nums">₹{book.mrp}</span>
+            )}
+          </div>
+          <RowActions inBag={inBag} onRemove={onRemove} onMove={onMove} title={book.title} compact />
+        </div>
+      </div>
+      <div className="hidden flex-col items-end gap-2.5 lg:flex">
+        <div className="flex items-baseline gap-2">
+          {book.onSale && book.mrp > book.price && (
+            <span className="text-sm text-muted line-through tabular-nums">₹{book.mrp}</span>
+          )}
+          <span className="font-heading text-[26px] tabular-nums">₹{book.price}</span>
+        </div>
+        <RowActions inBag={inBag} onRemove={onRemove} onMove={onMove} title={book.title} />
       </div>
     </div>
-    <div className="hidden flex-col items-end gap-2.5 lg:flex">
-      <span className="font-heading text-[26px] tabular-nums">₹{book.price}</span>
-      <RowActions inBag={inBag} onRemove={onRemove} onMove={onMove} title={book.title} />
-    </div>
-  </div>
-);
+  );
+};
 
 const RowActions = ({ inBag, onRemove, onMove, title, compact = false }) => (
   <div className="flex gap-1.5">
@@ -93,7 +147,7 @@ const FavouritesPage = () => {
     setStatus('loading');
     getFavouriteBooks()
       .then((res) => {
-        setBooks((res.data || []).map(withFavouriteExtras));
+        setBooks((res.data || []).map(normalizeFavouriteItem));
         setStatus('ready');
       })
       .catch((err) => {
@@ -104,23 +158,36 @@ const FavouritesPage = () => {
 
   const inBag = (id) => isInBag(id);
 
-  const remove = async (book, { quiet = false } = {}) => {
-    await removeBookFromFavourite(book._id);
-    removeFromUserFavourites(book._id);
-    setBooks((list) => list.filter((b) => b._id !== book._id));
-    if (!quiet) toast.success('Removed from your shelf.');
+  const handleRemove = async (book) => {
+    try {
+      await removeBookFromFavourite(book._id);
+      removeFromUserFavourites(book._id);
+      setBooks((list) => list.filter((b) => b._id !== book._id));
+      toast.success('Removed from your shelf.');
+    } catch (err) {
+      console.error(err);
+      toast.error("Couldn't update your shelf.");
+    }
   };
 
-  const handleRemove = (book) => remove(book).catch(() => toast.error("Couldn't update your shelf."));
+  const handleToggleList = async (book) => {
+    const nextList = book.list === 'want-to-read' ? 'saved' : 'want-to-read';
+    try {
+      await updateFavouriteList(book._id, nextList);
+      setBooks((list) => list.map((b) => (b._id === book._id ? { ...b, list: nextList } : b)));
+      toast.success(nextList === 'want-to-read' ? 'Added to Want to read.' : 'Moved back to Saved.');
+    } catch (err) {
+      console.error(err);
+      toast.error("Couldn't update that list.");
+    }
+  };
 
-  // TODO(#17): one "move to bag" request once the API has it.
   const handleMove = async (book) => {
     try {
-      if (!inBag(book._id)) {
-        const res = await addToCart({ bookId: book._id, qty: 1 });
-        if (Array.isArray(res.data)) setUserCart(res.data);
-      }
-      await remove(book, { quiet: true });
+      const res = await moveFavouriteToBag(book._id);
+      if (Array.isArray(res.data)) setUserCart(res.data);
+      removeFromUserFavourites(book._id);
+      setBooks((list) => list.filter((b) => b._id !== book._id));
       toast.success(`Moved ${book.title} to your bag.`);
     } catch (err) {
       console.error(err);
@@ -217,6 +284,7 @@ const FavouritesPage = () => {
                   inBag={inBag(book._id)}
                   onRemove={() => handleRemove(book)}
                   onMove={() => handleMove(book)}
+                  onToggleList={() => handleToggleList(book)}
                 />
               ))}
             </div>

@@ -100,6 +100,25 @@
           { "$ref": "#/components/schemas/BookInput" }
         ]
       },
+      "FavouriteEntry": {
+        "type": "object",
+        "properties": {
+          "book": { "type": "string" },
+          "savedAt": { "type": "string", "format": "date-time" },
+          "list": { "type": "string", "enum": ["saved", "want-to-read"] },
+          "stockAtSave": { "type": "integer", "minimum": 0 }
+        }
+      },
+      "FavouriteItem": {
+        "type": "object",
+        "properties": {
+          "book": { "$ref": "#/components/schemas/Book" },
+          "savedAt": { "type": "string", "format": "date-time", "nullable": true },
+          "list": { "type": "string", "enum": ["saved", "want-to-read"] },
+          "onSale": { "type": "boolean" },
+          "backInStock": { "type": "boolean" }
+        }
+      },
       "User": {
         "type": "object",
         "properties": {
@@ -109,7 +128,8 @@
           "address": { "type": "string" },
           "avatar": { "type": "string" },
           "role": { "type": "string", "enum": ["user", "admin"] },
-          "favourites": { "type": "array", "items": { "type": "string" } },
+          "favourites": { "type": "array", "items": { "$ref": "#/components/schemas/FavouriteEntry" } },
+          "lastSeenFavouritesAt": { "type": "string", "format": "date-time", "nullable": true },
           "cart": { "type": "array", "items": { "$ref": "#/components/schemas/CartLine" } },
           "orders": { "type": "array", "items": { "type": "string" } },
           "createdAt": { "type": "string", "format": "date-time" },
@@ -867,18 +887,20 @@
     "/api/favourite/get-favourite-books": {
       "get": {
         "tags": ["Favourites"],
-        "summary": "Get authenticated user's favourite books",
+        "summary": "Get authenticated user's favourite books with list and stock flags",
         "security": [{ "bearerAuth": [] }],
         "responses": {
           "200": {
-            "description": "Favourite books",
+            "description": "Favourite books with metadata and back-in-stock count",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "properties": {
                     "status": { "type": "string", "example": "Success" },
-                    "data": { "type": "array", "items": { "$ref": "#/components/schemas/Book" } }
+                    "data": { "type": "array", "items": { "$ref": "#/components/schemas/FavouriteItem" } },
+                    "backInStockCount": { "type": "integer", "minimum": 0 },
+                    "lastSeenFavouritesAt": { "type": "string", "format": "date-time", "nullable": true }
                   }
                 }
               }
@@ -898,7 +920,14 @@
           "required": true,
           "content": {
             "application/json": {
-              "schema": { "$ref": "#/components/schemas/BookIdBody" }
+              "schema": {
+                "type": "object",
+                "required": ["bookId"],
+                "properties": {
+                  "bookId": { "type": "string" },
+                  "list": { "type": "string", "enum": ["saved", "want-to-read"], "default": "saved" }
+                }
+              }
             }
           }
         },
@@ -913,7 +942,8 @@
           },
           "400": { "$ref": "#/components/responses/BadRequest" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
-          "403": { "$ref": "#/components/responses/Unauthorized" }
+          "403": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
         }
       }
     },
@@ -942,6 +972,66 @@
           "400": { "$ref": "#/components/responses/BadRequest" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/api/favourite/{bookId}": {
+      "patch": {
+        "tags": ["Favourites"],
+        "summary": "Move a favourite between 'saved' and 'want-to-read'",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "bookId", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["list"],
+                "properties": {
+                  "list": { "type": "string", "enum": ["saved", "want-to-read"] }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Favourite list updated" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/favourite/{bookId}/move-to-bag": {
+      "post": {
+        "tags": ["Favourites"],
+        "summary": "Add a favourite book to the bag and remove it from favourites in one request",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "bookId", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "format": { "type": "string", "enum": ["hardcover", "paperback", "ebook"] },
+                  "qty": { "type": "integer", "minimum": 1, "maximum": 99 }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Book moved to bag with updated cart lines and subtotal" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
         }
       }
     },

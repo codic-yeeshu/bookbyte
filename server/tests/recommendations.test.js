@@ -13,8 +13,8 @@ test("rankCooccurringIds tallies favourites, cart lines, and orders while exclud
   const b4 = "6766d4a42905a337db407214";
   const ranked = rankCooccurringIds(
     [
-      { favourites: [b1, b2, b3, "bad-id"], cart: [{ book: b2 }] },
-      { favourites: [b1, b3], cart: [{ book: b4 }] },
+      { favourites: [{ book: b1 }, { book: b2 }, { book: b3 }, "bad-id"], cart: [{ book: b2 }] },
+      { favourites: [b1, { book: b3 }], cart: [{ book: b4 }] },
     ],
     [{ book: b2 }, { book: b1 }],
     [b1]
