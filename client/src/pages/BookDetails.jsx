@@ -5,7 +5,7 @@ import { Heart, RotateCcw, Truck } from 'lucide-react';
 import { getBookById } from '../api/books';
 import { getBookReviews } from '../api/reviews';
 import { getAlsoShelved } from '../api/recommendations';
-import { authorBio } from '../mocks/authors';
+import { authorSlug, getAuthorBySlug } from '../api/authors';
 import { useBag } from '../hooks/useBag';
 import { useFavourites } from '../hooks/useFavourites';
 import { useMobileChrome } from '../context/MobileChromeContext';
@@ -112,6 +112,7 @@ const BookDetails = () => {
   const [status, setStatus] = useState('loading');
   const [reviews, setReviews] = useState(null);
   const [alsoShelved, setAlsoShelved] = useState([]);
+  const [authorProfile, setAuthorProfile] = useState(null);
   const [edition, setEdition] = useState(0);
   const [qty, setQty] = useState(1);
   const [tab, setTab] = useState(0);
@@ -125,6 +126,7 @@ const BookDetails = () => {
     setStatus('loading');
     setReviews(null);
     setAlsoShelved([]);
+    setAuthorProfile(null);
     setEdition(0);
     setQty(1);
     setTab(0);
@@ -137,6 +139,14 @@ const BookDetails = () => {
         setStatus('ready');
         getBookReviews(b).then((r) => !cancelled && setReviews(r)).catch(() => {});
         getAlsoShelved(b).then((r) => !cancelled && setAlsoShelved(r.data)).catch(() => {});
+        if (b.authorRef && typeof b.authorRef === 'object') {
+          setAuthorProfile(b.authorRef);
+        } else {
+          const slug = authorSlug(b.author);
+          if (slug) {
+            getAuthorBySlug(slug).then((r) => !cancelled && setAuthorProfile(r.data)).catch(() => {});
+          }
+        }
       })
       .catch((err) => {
         console.error(err);
@@ -347,10 +357,31 @@ const BookDetails = () => {
           )
         )}
         {tab === 2 && (
-          // TODO(#16): placeholder until author profiles exist.
           <div className="flex max-w-[640px] flex-col gap-3">
-            <h2 className="m-0 text-[32px] font-normal">{author}</h2>
-            <p className="m-0 leading-[1.7] text-muted">{authorBio(author)}</p>
+            <div className="flex items-center gap-4">
+              {authorProfile?.portraitUrl && (
+                <img
+                  src={authorProfile.portraitUrl}
+                  alt={authorProfile.name || author}
+                  className="size-16 rounded-full border border-divider object-cover"
+                />
+              )}
+              <div>
+                <h2 className="m-0 text-[32px] font-normal">{authorProfile?.name || author}</h2>
+                {(authorProfile?.born || authorProfile?.died) && (
+                  <span className="text-xs text-muted">
+                    {authorProfile.born && authorProfile.died
+                      ? `${authorProfile.born} – ${authorProfile.died}`
+                      : authorProfile.born
+                        ? `b. ${authorProfile.born}`
+                        : `d. ${authorProfile.died}`}
+                  </span>
+                )}
+              </div>
+            </div>
+            <p className="m-0 leading-[1.7] text-muted">
+              {authorProfile?.bio || `No author profile for ${author} yet.`}
+            </p>
             <Link to={`/discover?q=${encodeURIComponent(author)}`} className="text-sm text-accent">More by {author} →</Link>
           </div>
         )}

@@ -1,3 +1,5 @@
+const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 const parsePositiveInt = (raw, fallback) => {
   if (raw === undefined || raw === null || raw === "") return { value: fallback };
   if (typeof raw === "boolean") return { invalid: true };
@@ -6,4 +8,4 @@ const parsePositiveInt = (raw, fallback) => {
   return { value };
 };
 
-module.exports = { parsePositiveInt };
+module.exports = { escapeRegex, parsePositiveInt };

@@ -27,6 +27,10 @@ const book = new mongoose.Schema(
       type: String,
       required: true,
     },
+    authorRef: {
+      type: mongoose.Types.ObjectId,
+      ref: "author",
+    },
     price: {
       type: Number,
       required: true,
@@ -113,5 +117,6 @@ book.index({ title: "text", author: "text", desc: "text" });
 book.index({ price: 1 });
 book.index({ createdAt: -1 });
 book.index({ ratingAverage: -1 });
+book.index({ authorRef: 1 });
 
 module.exports = mongoose.model("books", book);

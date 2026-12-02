@@ -1,12 +1,11 @@
 const mongoose = require("mongoose");
 const Book = require("../models/book");
-const { parsePositiveInt } = require("../utils/parse");
+const Author = require("../models/author");
+const { escapeRegex, parsePositiveInt } = require("../utils/parse");
 
 const FORMATS = new Set(["paperback", "hardcover", "ebook", "audiobook"]);
 const DEFAULT_LIMIT = 24;
 const MAX_LIMIT = 100;
-
-const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 const parseOptionalNumber = (raw) => {
   if (raw === undefined || raw === null || raw === "") return { present: false };
@@ -121,6 +120,13 @@ const extractBookFields = (body = {}) => {
       }
       fields[key] = year.value;
     }
+  }
+
+  if (body.authorRef !== undefined && body.authorRef !== null && body.authorRef !== "") {
+    if (typeof body.authorRef !== "string" || !mongoose.Types.ObjectId.isValid(body.authorRef)) {
+      return { error: "Invalid authorRef" };
+    }
+    fields.authorRef = body.authorRef;
   }
 
   return { fields };
@@ -238,6 +244,9 @@ const addBook = async (req, res) => {
         .json({ message: "You do not have access to add book" });
     const { fields, error } = extractBookFields(req.body);
     if (error) return res.status(400).json({ message: error });
+    if (fields.authorRef && !(await Author.exists({ _id: fields.authorRef }))) {
+      return res.status(404).json({ message: "Author not found" });
+    }
 
     const book = new Book(fields);
     await book.save();
@@ -264,8 +273,16 @@ const updateBook = async (req, res) => {
       return res.status(400).json({ message: "Invalid book ID" });
     const { fields, error } = extractBookFields(req.body);
     if (error) return res.status(400).json({ message: error });
+    if (fields.authorRef && !(await Author.exists({ _id: fields.authorRef }))) {
+      return res.status(404).json({ message: "Author not found" });
+    }
 
-    const updatedBook = await Book.findByIdAndUpdate(bookId, fields, {
+    const updateOp =
+      req.body.authorRef === null || req.body.authorRef === ""
+        ? { $set: fields, $unset: { authorRef: 1 } }
+        : fields;
+
+    const updatedBook = await Book.findByIdAndUpdate(bookId, updateOp, {
       new: true,
       runValidators: true,
     });
@@ -349,7 +366,7 @@ const getBookById = async (req, res) => {
     const { bookid } = req.params;
     if (!mongoose.Types.ObjectId.isValid(bookid))
       return res.status(400).json({ message: "Invalid book ID" });
-    const book = await Book.findById(bookid);
+    const book = await Book.findById(bookid).populate("authorRef");
     if (!book) return res.status(404).json({ message: "Book not found." });
 
     res.json({ status: "Success", data: book });

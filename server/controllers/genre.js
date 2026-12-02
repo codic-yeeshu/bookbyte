@@ -1,15 +1,7 @@
 const mongoose = require("mongoose");
 const Genre = require("../models/genre");
 const Book = require("../models/book");
-
-const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-
-const toSlug = (value) =>
-  String(value)
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
+const { SLUG_PATTERN, toSlug } = require("../utils/slug");
 
 const extractGenreFields = (body = {}, { partial = false } = {}) => {
   const fields = {};
