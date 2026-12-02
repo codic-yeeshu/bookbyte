@@ -15,6 +15,7 @@
     { "name": "Auth" },
     { "name": "User" },
     { "name": "Books" },
+    { "name": "Authors" },
     { "name": "Genres" },
     { "name": "Curation" },
     { "name": "Reviews" },
@@ -50,6 +51,7 @@
           "title": { "type": "string", "example": "The Great Gatsby" },
           "subtitle": { "type": "string", "example": "An American Classic" },
           "author": { "type": "string", "example": "F. Scott Fitzgerald" },
+          "authorRef": { "type": "string", "description": "Optional Author ObjectId" },
           "price": { "type": "number", "minimum": 0, "example": 299 },
           "mrp": { "type": "number", "minimum": 0, "example": 399 },
           "desc": { "type": "string", "example": "A classic novel set in the 1920s." },
@@ -175,6 +177,31 @@
           "order": { "type": "integer", "example": 1 },
           "count": { "type": "integer", "example": 42 }
         }
+      },
+      "AuthorInput": {
+        "type": "object",
+        "required": ["name"],
+        "properties": {
+          "name": { "type": "string", "example": "Charlotte Brontë" },
+          "slug": { "type": "string", "example": "charlotte-bronte" },
+          "bio": { "type": "string", "example": "English novelist and poet, eldest of the Brontë sisters." },
+          "born": { "type": "string", "example": "1816" },
+          "died": { "type": "string", "example": "1855" },
+          "portraitUrl": { "type": "string", "example": "https://example.com/bronte.jpg" }
+        }
+      },
+      "Author": {
+        "allOf": [
+          {
+            "type": "object",
+            "properties": {
+              "_id": { "type": "string" },
+              "createdAt": { "type": "string", "format": "date-time" },
+              "updatedAt": { "type": "string", "format": "date-time" }
+            }
+          },
+          { "$ref": "#/components/schemas/AuthorInput" }
+        ]
       },
       "PickInput": {
         "type": "object",
@@ -1747,6 +1774,163 @@
             }
           },
           "400": { "$ref": "#/components/responses/BadRequest" }
+        }
+      }
+    },
+    "/api/author": {
+      "get": {
+        "tags": ["Authors"],
+        "summary": "List all author profiles",
+        "responses": {
+          "200": {
+            "description": "Author profiles sorted by name",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "string", "example": "Success" },
+                    "data": { "type": "array", "items": { "$ref": "#/components/schemas/Author" } }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["Authors"],
+        "summary": "Create an author profile (admin only)",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/AuthorInput" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Author created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "string", "example": "Success" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/Author" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/api/author/{slugOrId}": {
+      "get": {
+        "tags": ["Authors"],
+        "summary": "Get an author profile and their books by slug",
+        "parameters": [
+          { "name": "slugOrId", "in": "path", "required": true, "schema": { "type": "string" }, "description": "Author slug (e.g. charlotte-bronte)", "example": "charlotte-bronte" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Author profile with books",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "string", "example": "Success" },
+                    "data": {
+                      "allOf": [
+                        { "$ref": "#/components/schemas/Author" },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "books": { "type": "array", "items": { "$ref": "#/components/schemas/Book" } }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "put": {
+        "tags": ["Authors"],
+        "summary": "Update an author profile (admin only)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "slugOrId", "in": "path", "required": true, "schema": { "type": "string" }, "description": "MongoDB ObjectId of the author" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/AuthorInput" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Author updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "string", "example": "Success" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/Author" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "delete": {
+        "tags": ["Authors"],
+        "summary": "Delete an author profile and unlink book refs (admin only)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "slugOrId", "in": "path", "required": true, "schema": { "type": "string" }, "description": "MongoDB ObjectId of the author" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Author deleted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "string", "example": "Success" },
+                    "message": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
         }
       }
     },
