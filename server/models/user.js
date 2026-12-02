@@ -75,5 +75,8 @@ const user = new mongoose.Schema(
   { timestamps: true }
 );
 
+user.index({ favourites: 1 });
+user.index({ "cart.book": 1 });
+
 const User = mongoose.model("user", user);
 module.exports = User;

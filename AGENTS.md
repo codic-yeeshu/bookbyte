@@ -40,7 +40,7 @@ pnpm preview      # vite preview
 ### Frontend (`client/`)
 - Use the shared Axios instance in `client/src/api/axios.js` (attaches `Authorization: Bearer <token>` from `client/src/utils/token.js`) and auth state in `client/src/context/AuthContext.jsx`.
 - **Theme tokens**: all colors, fonts, and shadows live in `client/src/styles/tokens.css` (both light and `[data-theme="dark"]`). Change palette values there only—do not hardcode hex colors across components.
-- **Live vs. mocked APIs**: `auth`, `books`, `cart`, `curation` (landing & picks), `favourite`, `genres`, `newsletter`, `orders`, `reviews`, and `user` hit the Express backend. `collections`, `journal`, `newNotable` (bestsellers/coming-soon), and `recommendations` currently read from `client/src/mocks/` (marked with `TODO(#...)` comments until backend endpoints exist). Keep mock boundaries explicit when touching them.
+- **Live vs. mocked APIs**: `auth`, `books`, `cart`, `curation` (landing & picks), `favourite`, `genres`, `newsletter`, `orders`, `recommendations`, `reviews`, and `user` hit the Express backend. `collections`, `journal`, and `newNotable` (bestsellers/coming-soon) currently read from `client/src/mocks/` (marked with `TODO(#...)` comments until backend endpoints exist). Keep mock boundaries explicit when touching them.
 - `client/src/App.jsx` pings `/api/health` on startup and renders `ServerWakeup` if the backend takes >1.5s to respond (Render cold start).
 
 ### Git & Workflow
