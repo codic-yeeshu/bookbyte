@@ -131,6 +131,8 @@
           "favourites": { "type": "array", "items": { "$ref": "#/components/schemas/FavouriteEntry" } },
           "lastSeenFavouritesAt": { "type": "string", "format": "date-time", "nullable": true },
           "cart": { "type": "array", "items": { "$ref": "#/components/schemas/CartLine" } },
+          "promoCode": { "type": "string", "nullable": true, "example": "AUTUMN10" },
+          "giftWrap": { "type": "boolean", "default": false },
           "orders": { "type": "array", "items": { "type": "string" } },
           "createdAt": { "type": "string", "format": "date-time" },
           "updatedAt": { "type": "string", "format": "date-time" }
@@ -170,13 +172,27 @@
           "addedAt": { "type": "string", "format": "date-time" }
         }
       },
+      "CartSummary": {
+        "type": "object",
+        "properties": {
+          "subtotal": { "type": "number", "example": 857 },
+          "count": { "type": "integer", "example": 3 },
+          "discount": { "type": "number", "example": 86 },
+          "promoCode": { "type": "string", "nullable": true, "example": "AUTUMN10" },
+          "shipping": { "type": "number", "example": 0 },
+          "giftWrap": { "type": "number", "example": 0 },
+          "total": { "type": "number", "example": 771 }
+        }
+      },
       "CartResponse": {
         "type": "object",
         "properties": {
           "status": { "type": "string", "example": "Success" },
           "message": { "type": "string" },
           "data": { "type": "array", "items": { "$ref": "#/components/schemas/CartLine" } },
-          "subtotal": { "type": "number", "description": "Subtotal computed over selected lines only", "example": 598 }
+          "subtotal": { "type": "number", "description": "Subtotal computed over selected lines only", "example": 857 },
+          "giftWrap": { "type": "boolean", "example": false },
+          "summary": { "$ref": "#/components/schemas/CartSummary" }
         }
       },
       "GenreInput": {
@@ -736,11 +752,105 @@
     "/api/cart": {
       "get": {
         "tags": ["Cart"],
-        "summary": "Get populated cart lines and selected-only subtotal",
+        "summary": "Get populated cart lines and server-computed bag summary",
         "security": [{ "bearerAuth": [] }],
         "responses": {
           "200": {
-            "description": "Cart lines and subtotal",
+            "description": "Cart lines and summary",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CartResponse" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      },
+      "patch": {
+        "tags": ["Cart"],
+        "summary": "Update cart-level options (gift wrap)",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["giftWrap"],
+                "properties": {
+                  "giftWrap": { "type": "boolean" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated cart lines and summary",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CartResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/api/cart/promo": {
+      "post": {
+        "tags": ["Cart"],
+        "summary": "Validate and apply a promo code to the cart",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["code"],
+                "properties": {
+                  "code": { "type": "string", "example": "AUTUMN10" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Applied promo code, discount, and updated cart summary",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/CartResponse" },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": { "type": "string", "example": "AUTUMN10" },
+                        "discount": { "type": "number", "example": 86 }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      },
+      "delete": {
+        "tags": ["Cart"],
+        "summary": "Remove any applied promo code from the cart",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Updated cart lines and summary without promo",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/CartResponse" }

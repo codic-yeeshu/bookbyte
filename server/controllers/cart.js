@@ -1,11 +1,15 @@
 const mongoose = require("mongoose");
 const User = require("../models/user");
 const Book = require("../models/book");
+const Promo = require("../models/promo");
 const { parsePositiveInt } = require("../utils/parse");
 
 const CART_FORMATS = new Set(["hardcover", "paperback", "ebook"]);
 const DEFAULT_FORMAT = "paperback";
 const MAX_QTY = 99;
+const FREE_SHIPPING_FROM = 499;
+const SHIPPING_FEE = 49;
+const GIFT_WRAP_FEE = 49;
 
 const normalizeFormat = (raw) => {
   if (typeof raw !== "string") return null;
@@ -119,10 +123,101 @@ const normalizeLegacyCart = async (userId) => {
   await User.collection.updateOne({ _id: oid }, { $set: { cart: [...merged.values()] } });
 };
 
+const evaluatePromo = (promo, subtotal, { now = new Date(), userUsageCount = 0 } = {}) => {
+  if (!promo) return { error: "That code isn't valid" };
+  if (promo.activeFrom && now < new Date(promo.activeFrom)) {
+    return { error: "That code isn't valid" };
+  }
+  if (promo.activeTo && now > new Date(promo.activeTo)) {
+    return { error: "That code isn't valid" };
+  }
+  if (typeof promo.usageLimit === "number" && (promo.usedCount || 0) >= promo.usageLimit) {
+    return { error: "That code isn't valid" };
+  }
+  if (typeof promo.perUserLimit === "number" && userUsageCount >= promo.perUserLimit) {
+    return { error: "That code isn't valid" };
+  }
+  if (typeof promo.minSubtotal === "number" && promo.minSubtotal > 0 && subtotal < promo.minSubtotal) {
+    return { error: `Minimum order ₹${promo.minSubtotal}` };
+  }
+
+  let rawDiscount;
+  if (promo.type === "percent") {
+    const pct = Math.min(Math.max(promo.value, 0), 100);
+    rawDiscount = Math.round((subtotal * pct) / 100);
+  } else if (promo.type === "flat") {
+    rawDiscount = Math.round(Math.max(promo.value, 0));
+  } else {
+    return { error: "That code isn't valid" };
+  }
+
+  const capped =
+    typeof promo.maxDiscount === "number"
+      ? Math.min(rawDiscount, Math.max(promo.maxDiscount, 0))
+      : rawDiscount;
+  const discount = Math.max(0, Math.min(capped, subtotal));
+
+  return { code: promo.code, discount };
+};
+
+const computeCartSummary = (
+  lines = [],
+  { promo = null, giftWrap = false, now = new Date(), userUsageCount = 0 } = {}
+) => {
+  let subtotal = 0;
+  let count = 0;
+
+  for (const line of lines) {
+    if (line.selected === false) continue;
+    subtotal += line.lineTotal;
+    count += line.qty;
+  }
+
+  let discount = 0;
+  let promoCode = null;
+  if (count > 0 && promo) {
+    const evaluated = evaluatePromo(promo, subtotal, { now, userUsageCount });
+    if (!evaluated.error) {
+      discount = evaluated.discount;
+      promoCode = evaluated.code;
+    }
+  }
+
+  const shipping = count === 0 || subtotal >= FREE_SHIPPING_FROM ? 0 : SHIPPING_FEE;
+  const giftWrapFee = giftWrap && count > 0 ? GIFT_WRAP_FEE : 0;
+  const total = Math.max(0, subtotal - discount + shipping + giftWrapFee);
+
+  return {
+    subtotal,
+    count,
+    discount,
+    promoCode,
+    shipping,
+    giftWrap: giftWrapFee,
+    total,
+  };
+};
+
 const loadPopulatedCart = async (userId) => {
   const userData = await User.findById(userId).populate("cart.book").lean();
   if (!userData) return null;
-  return formatCartResponse(userData.cart || []);
+
+  const { data } = formatCartResponse(userData.cart || []);
+  const promo = userData.promoCode
+    ? await Promo.findOne({ code: userData.promoCode }).lean()
+    : null;
+  // shortcut: perUserLimit uses userUsageCount=0 until orders record promoCode in #19
+  const summary = computeCartSummary(data, {
+    promo,
+    giftWrap: Boolean(userData.giftWrap),
+  });
+
+  return {
+    data,
+    subtotal: summary.subtotal,
+    giftWrap: Boolean(userData.giftWrap),
+    summary,
+  };
 };
 
 const parseAddPayload = (body = {}) => {
@@ -354,12 +449,111 @@ const selectAllCart = async (req, res) => {
   }
 };
 
+const updateCartOptions = async (req, res) => {
+  try {
+    if (typeof req.body?.giftWrap !== "boolean") {
+      return res.status(400).json({ message: "giftWrap must be a boolean" });
+    }
+
+    const { id } = req.user;
+    await normalizeLegacyCart(id);
+    const updated = await User.findByIdAndUpdate(id, {
+      $set: { giftWrap: req.body.giftWrap },
+    });
+    if (!updated) return res.status(404).json({ message: "User not found" });
+
+    const cart = await loadPopulatedCart(id);
+    return res.status(200).json({
+      status: "Success",
+      message: "Cart updated.",
+      ...cart,
+    });
+  } catch (err) {
+    console.error("Error in cart controller, updateCartOptions:", err);
+    return res.status(500).json({ message: "Internal Server Error" });
+  }
+};
+
+const applyCartPromo = async (req, res) => {
+  try {
+    const rawCode = req.body?.code;
+    if (typeof rawCode !== "string" || !rawCode.trim()) {
+      return res.status(400).json({ message: "That code isn't valid" });
+    }
+    const code = rawCode.trim().toUpperCase();
+
+    const { id } = req.user;
+    await normalizeLegacyCart(id);
+
+    const [userData, promo] = await Promise.all([
+      User.findById(id).populate("cart.book").lean(),
+      Promo.findOne({ code }).lean(),
+    ]);
+    if (!userData) return res.status(404).json({ message: "User not found" });
+
+    const { data, subtotal } = formatCartResponse(userData.cart || []);
+    const selectedCount = data.reduce((n, l) => (l.selected ? n + l.qty : n), 0);
+    if (selectedCount === 0) {
+      return res.status(400).json({ message: "Select at least one book to apply a promo code" });
+    }
+
+    // shortcut: perUserLimit uses userUsageCount=0 until orders record promoCode in #19
+    const evaluated = evaluatePromo(promo, subtotal);
+    if (evaluated.error) {
+      return res.status(400).json({ message: evaluated.error });
+    }
+
+    await User.updateOne({ _id: id }, { $set: { promoCode: evaluated.code } });
+    const summary = computeCartSummary(data, {
+      promo,
+      giftWrap: Boolean(userData.giftWrap),
+    });
+
+    return res.status(200).json({
+      status: "Success",
+      code: evaluated.code,
+      discount: evaluated.discount,
+      data,
+      subtotal: summary.subtotal,
+      giftWrap: Boolean(userData.giftWrap),
+      summary,
+    });
+  } catch (err) {
+    console.error("Error in cart controller, applyCartPromo:", err);
+    return res.status(500).json({ message: "Internal Server Error" });
+  }
+};
+
+const removeCartPromo = async (req, res) => {
+  try {
+    const { id } = req.user;
+    await normalizeLegacyCart(id);
+    const updated = await User.findByIdAndUpdate(id, {
+      $set: { promoCode: null },
+    });
+    if (!updated) return res.status(404).json({ message: "User not found" });
+
+    const cart = await loadPopulatedCart(id);
+    return res.status(200).json({
+      status: "Success",
+      message: "Promo code removed.",
+      ...cart,
+    });
+  } catch (err) {
+    console.error("Error in cart controller, removeCartPromo:", err);
+    return res.status(500).json({ message: "Internal Server Error" });
+  }
+};
+
 module.exports = {
   getCart,
   addToCart,
   updateCartLine,
   deleteCartLine,
   selectAllCart,
+  updateCartOptions,
+  applyCartPromo,
+  removeCartPromo,
   normalizeLegacyCart,
   loadPopulatedCart,
   upsertCartLine,
@@ -367,6 +561,8 @@ module.exports = {
   defaultFormatForBook,
   resolveLinePrice,
   formatCartResponse,
+  evaluatePromo,
+  computeCartSummary,
   parseAddPayload,
   parseUpdateLinePayload,
 };

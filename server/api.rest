@@ -165,34 +165,40 @@ Authorization: Bearer {{userToken}}
 # ========================================== CART ====================================================
 # ====================================================================================================
 
-PUT {{cartUrl}}/add-book-to-cart
+GET {{cartUrl}}
+Authorization: Bearer {{userToken}}
+
+###
+PUT {{cartUrl}}/add
 Content-Type: application/json
 Authorization: Bearer {{userToken}}
-# Authorization: Bearer {{adminToken}}
 
 {
-    "bookId": "{{bookId}}"
+    "bookId": "{{bookId}}",
+    "qty": 1
 }
 
 ###
-PUT {{cartUrl}}/remove-book-from-cart
+PATCH {{cartUrl}}
 Content-Type: application/json
 Authorization: Bearer {{userToken}}
-# Authorization: Bearer {{adminToken}}
 
 {
-    "bookId": "{{bookId}}"
+    "giftWrap": true
 }
 
 ###
-GET {{cartUrl}}/get-user-cart
+POST {{cartUrl}}/promo
 Content-Type: application/json
 Authorization: Bearer {{userToken}}
-# Authorization: Bearer {{adminToken}}
 
 {
-
+    "code": "AUTUMN10"
 }
+
+###
+DELETE {{cartUrl}}/promo
+Authorization: Bearer {{userToken}}
 
 ###
 
