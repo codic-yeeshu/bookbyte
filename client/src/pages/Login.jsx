@@ -4,7 +4,6 @@ import { Mail } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { signIn } from '../api/auth';
 import { useAuth } from '../hooks/useAuth';
-import { COLLECTIONS } from '../mocks/collections';
 import AuthLayout from '../layout/AuthLayout';
 import BookCover from '../components/BookCover';
 import Checkbox from '../components/Checkbox';
@@ -13,6 +12,12 @@ import PasswordInput from '../components/PasswordInput';
 // Mockups 3a (desktop) and 3d (mobile).
 
 const STACK_ROTATIONS = ['-rotate-9', '-rotate-3', 'rotate-3', 'rotate-9'];
+const ASIDE_COVERS = [
+  { title: 'Dracula', author: 'Bram Stoker', tone: 5 },
+  { title: 'Jane Eyre', author: 'Charlotte Brontë', tone: 2 },
+  { title: 'Dorian Gray', author: 'Oscar Wilde', tone: 4 },
+  { title: 'Frankenstein', author: 'Mary Shelley', tone: 6 },
+];
 
 // TODO(#24): Google sign-in and email links.
 const comingSoon = (what) => () => toast(`${what} is coming soon.`);
@@ -53,7 +58,7 @@ const Login = () => {
   const aside = (
     <>
       <div className="flex justify-center pl-11">
-        {COLLECTIONS.featured.covers.map((cover, i) => (
+        {ASIDE_COVERS.map((cover, i) => (
           <div key={cover.title} className={`-ml-11 w-[140px] ${STACK_ROTATIONS[i]}`}>
             <BookCover book={cover} tone={cover.tone} shadow="lg" />
           </div>
