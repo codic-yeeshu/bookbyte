@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import toast from 'react-hot-toast';
+import { Link } from 'react-router-dom';
 import { getCollections } from '../api/collections';
 import BookCover from '../components/BookCover';
 
@@ -9,9 +9,6 @@ const NUMERALS = ['i.', 'ii.', 'iii.', 'iv.', 'v.', 'vi.', 'vii.', 'viii.', 'ix.
 const SPINE_TONES = ['bg-cover-1', 'bg-cover-2', 'bg-cover-3', 'bg-cover-4', 'bg-cover-5', 'bg-cover-6'];
 const SPINE_HEIGHTS = [118, 138, 104, 128, 112];
 const STACK_ROTATIONS = ['-rotate-9', '-rotate-3', 'rotate-3', 'rotate-9'];
-
-// Collection detail page isn't designed yet; backend GET /api/collections/:slug is ready when it is.
-const openCollection = (title) => toast(`The “${title}” shelf opens soon.`);
 
 const toneFromSeed = (seed = '', offset = 0) => {
   let hash = 0;
@@ -116,13 +113,12 @@ const CollectionsPage = () => {
                 {featured.blurb && <p className="m-0 hidden text-[15px] leading-[1.65] text-muted lg:block">{featured.blurb}</p>}
                 <span className="text-[13px] text-muted italic lg:hidden">{featured.count} books · curated by {featured.curator}</span>
                 <div className="flex items-center gap-3.5">
-                  <button
-                    type="button"
-                    onClick={() => openCollection(featured.title)}
-                    className="btn btn-primary btn-block min-h-11 lg:w-auto lg:min-h-0"
+                  <Link
+                    to={`/collections/${featured.slug}`}
+                    className="btn btn-primary btn-block min-h-11 no-underline lg:w-auto lg:min-h-0"
                   >
                     Open the collection
-                  </button>
+                  </Link>
                   <span className="hidden text-[13px] text-muted italic lg:inline">{featured.count} books · curated by {featured.curator}</span>
                 </div>
               </div>
@@ -135,11 +131,10 @@ const CollectionsPage = () => {
               {shelves.map((c, i) => {
                 const spines = buildSpines(c.spineBooks, i);
                 return (
-                  <button
+                  <Link
                     key={c.slug}
-                    type="button"
-                    onClick={() => openCollection(c.title)}
-                    className="grid cursor-pointer grid-cols-[108px_1fr] overflow-hidden rounded-md border border-divider bg-transparent p-0 text-left text-ink hover:border-accent lg:flex lg:flex-col"
+                    to={`/collections/${c.slug}`}
+                    className="grid grid-cols-[108px_1fr] overflow-hidden rounded-md border border-divider text-left text-ink no-underline hover:border-accent lg:flex lg:flex-col"
                   >
                     <span className="contents lg:hidden"><Spines spines={spines} mobile /></span>
                     <span className="hidden lg:contents"><Spines spines={spines} /></span>
@@ -149,7 +144,7 @@ const CollectionsPage = () => {
                       {c.description && <span className="hidden text-[13px] text-muted lg:block">{c.description}</span>}
                       <span className="text-xs text-muted lg:mt-2 lg:border-t lg:border-divider lg:pt-2.5">{c.count} books · curated by {c.curator}</span>
                     </span>
-                  </button>
+                  </Link>
                 );
               })}
             </div>

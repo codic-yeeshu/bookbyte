@@ -22,6 +22,7 @@ import OrderDetailsPage from './pages/OrderDetailsPage';
 import FinderPage from './pages/FinderPage';
 import NewNotablePage from './pages/NewNotablePage';
 import CollectionsPage from './pages/CollectionsPage';
+import CollectionDetailsPage from './pages/CollectionDetailsPage';
 import JournalPage from './pages/JournalPage';
 import { Toaster } from 'react-hot-toast';
 
@@ -97,6 +98,7 @@ function App() {
             <Route path="/book/:id" element={<BookDetails />} />
             <Route path="/new" element={<NewNotablePage />} />
             <Route path="/collections" element={<CollectionsPage />} />
+            <Route path="/collections/:slug" element={<CollectionDetailsPage />} />
             <Route path="/journal" element={<JournalPage />} />
             <Route path="/finder" element={<FinderPage />} />
             <Route path="/about" element={<AboutPage />} />
