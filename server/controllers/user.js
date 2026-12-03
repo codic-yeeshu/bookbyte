@@ -53,8 +53,8 @@ const validatePasswordChange = (body = {}) => {
   if (typeof currentPassword !== "string" || !currentPassword) {
     return { error: "currentPassword is required" };
   }
-  if (typeof newPassword !== "string" || newPassword.length < 6) {
-    return { error: "New password must be at least 6 characters" };
+  if (typeof newPassword !== "string" || newPassword.length < 8) {
+    return { error: "New password must be at least 8 characters" };
   }
   if (newPassword === currentPassword) {
     return { error: "New password must be different from current password" };
@@ -234,7 +234,7 @@ const updateProfile = async (req, res) => {
       });
       if (taken) return res.status(409).json({ message: "Email is already in use" });
       userData.email = fields.email;
-      // shortcut: marks emailVerified=false until verification email transport is added in #24
+      // shortcut: marks emailVerified=false on email change without sending a verification email yet
       userData.emailVerified = false;
     }
 
@@ -264,6 +264,12 @@ const changePassword = async (req, res) => {
     const { id } = req.user;
     const userData = await User.findById(id).select("password");
     if (!userData) return res.status(404).json({ message: "User not found" });
+
+    if (!userData.password) {
+      return res.status(400).json({
+        message: "This account has no password yet. Use Forgot Password to set one.",
+      });
+    }
 
     const matches = await bcrypt.compare(parsed.currentPassword, userData.password);
     if (!matches) {

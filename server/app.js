@@ -4,12 +4,21 @@ const cors = require("cors");
 const swaggerUi = require("swagger-ui-express");
 const openapi = require("./openapi.json");
 require("dotenv").config();
+const env = require("./config/env");
 
-app.use(cors());
+const allowedOrigins = env.clientUrls;
+
+app.set("trust proxy", 1);
+app.use(
+  cors({
+    origin: allowedOrigins.length ? allowedOrigins : true,
+    credentials: true,
+  })
+);
 app.use(express.json());
 require("./config/dbConn");
 
-const PORT = process.env.PORT;
+const PORT = env.port;
 
 const { authRouter } = require("./routes/auth");
 const { userRouter } = require("./routes/user");

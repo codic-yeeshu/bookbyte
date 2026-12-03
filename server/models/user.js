@@ -144,6 +144,8 @@ const user = new mongoose.Schema(
       type: String,
       required: true,
       unique: true,
+      trim: true,
+      lowercase: true,
     },
     emailVerified: {
       type: Boolean,
@@ -151,7 +153,16 @@ const user = new mongoose.Schema(
     },
     password: {
       type: String,
-      required: true,
+      default: null,
+    },
+    googleId: {
+      type: String,
+      sparse: true,
+      unique: true,
+    },
+    favouriteGenres: {
+      type: [String],
+      default: [],
     },
     address: {
       type: String,

@@ -1,5 +1,5 @@
 const jwt = require("jsonwebtoken");
-const jwt_secret = process.env.JWT_SECRET;
+const env = require("../config/env");
 
 const authenticateToken = (req, res, next) => {
   const authHeader = req.headers["authorization"];
@@ -8,11 +8,11 @@ const authenticateToken = (req, res, next) => {
     return res.status(401).json({ message: "Authentication token required" });
   }
 
-  jwt.verify(token, jwt_secret, (err, user) => {
+  jwt.verify(token, env.jwtSecret, (err, user) => {
     if (err) {
       return res
-        .status(403)
-        .json({ message: "Token expired. Please singIn again." });
+        .status(401)
+        .json({ message: "Token expired. Please sign in again." });
     }
     req.user = user;
     next();

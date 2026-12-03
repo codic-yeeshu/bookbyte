@@ -2,29 +2,18 @@ import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { clsx } from 'clsx';
 import toast from 'react-hot-toast';
-import { signUp } from '../api/auth';
+import { signUp, getGoogleAuthUrl } from '../api/auth';
 import { getGenres } from '../api/genres';
+import { MEMBER_PERKS, MIN_PASSWORD } from '../constants/auth';
+import { useAuth } from '../hooks/useAuth';
 import AuthLayout from '../layout/AuthLayout';
 import Checkbox from '../components/Checkbox';
 import PasswordInput from '../components/PasswordInput';
 
-// Mockups 3b (desktop) and 3e (mobile).
-// TODO(#24): the design asks for Full name / Email / Password only. The API still needs a
-// unique username (used to sign in) and an address, so both stay until #24 lands.
-
-const MEMBER_PERKS = [
-  { n: 'i.', t: 'Your shelf', d: 'Save books on any device.' },
-  { n: 'ii.', t: 'Order tracking', d: 'Follow every parcel to your door.' },
-  { n: 'iii.', t: 'First look', d: 'See new arrivals a day early.' },
-];
-
-const MIN_PASSWORD = 5; // matches the server's current rule
-
 // Meter from the 3b mockup: 1–4 bars with a short hint.
 const strengthOf = (pw) => {
-  if (pw.length < MIN_PASSWORD) return { score: 1, label: 'Too short' };
-  let score = 1;
-  if (pw.length >= 8) score++;
+  if (pw.length < MIN_PASSWORD) return { score: 1, label: 'At least 8 characters' };
+  let score = 2;
   if (/\d/.test(pw)) score++;
   if (/[^A-Za-z0-9]/.test(pw) || (/[a-z]/.test(pw) && /[A-Z]/.test(pw))) score++;
   const hint = /\d/.test(pw) ? 'add a symbol' : 'add a number';
@@ -40,7 +29,8 @@ const Field = ({ id, label, children }) => (
 
 const Signup = () => {
   const navigate = useNavigate();
-  const [form, setForm] = useState({ username: '', email: '', password: '', address: '' });
+  const { login } = useAuth();
+  const [form, setForm] = useState({ name: '', email: '', password: '' });
   const [genres, setGenres] = useState([]);
   const [availableGenres, setAvailableGenres] = useState([]);
   const [agreed, setAgreed] = useState(false);
@@ -58,18 +48,31 @@ const Signup = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    if (form.password.length < MIN_PASSWORD) {
+      setError(`Password must be at least ${MIN_PASSWORD} characters.`);
+      return;
+    }
     if (!agreed) {
       setError('Please agree to the Terms and Privacy policy to continue.');
       return;
     }
     setLoading(true);
     try {
-      // TODO(#24): send favourite genres once the API stores them.
-      await signUp(form);
-      toast.success('Account created — sign in to open your shelf.');
-      navigate('/login');
+      const res = await signUp({
+        name: form.name,
+        email: form.email,
+        password: form.password,
+        favouriteGenres: genres,
+      });
+      if (res?.token) {
+        await login(res.token, { id: res.id, role: res.role, name: form.name, email: form.email });
+        toast.success('Welcome to Bookbyte — your shelf is ready.');
+        navigate('/');
+      } else {
+        toast.success('Account created — sign in to open your shelf.');
+        navigate('/login');
+      }
     } catch (err) {
-      console.error(err);
       setError(err.response?.data?.message || "Couldn't create your account. Please try again.");
     } finally {
       setLoading(false);
@@ -123,7 +126,11 @@ const Signup = () => {
           </h1>
         </div>
 
-        <button type="button" onClick={() => toast('Google sign-up is coming soon.')} className="btn btn-secondary btn-block min-h-12 lg:min-h-[46px]">
+        <button
+          type="button"
+          onClick={() => window.location.assign(getGoogleAuthUrl())}
+          className="btn btn-secondary btn-block min-h-12 lg:min-h-[46px]"
+        >
           Sign up with Google
         </button>
         <div className="flex items-center gap-3.5 text-[13px] text-muted italic">
@@ -131,15 +138,40 @@ const Signup = () => {
         </div>
 
         <div className="flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:gap-3.5">
-          <Field id="signup-username" label="Username">
-            <input id="signup-username" className="input min-h-[46px] lg:min-h-9" value={form.username} onChange={set('username')} autoComplete="username" minLength={4} required />
+          <Field id="signup-name" label="Full name">
+            <input
+              id="signup-name"
+              className="input min-h-[46px] lg:min-h-9"
+              placeholder="Ananya Rao"
+              value={form.name}
+              onChange={set('name')}
+              autoComplete="name"
+              maxLength={80}
+              required
+            />
           </Field>
           <Field id="signup-email" label="Email">
-            <input id="signup-email" type="email" className="input min-h-[46px] lg:min-h-9" placeholder="you@example.com" value={form.email} onChange={set('email')} autoComplete="email" required />
+            <input
+              id="signup-email"
+              type="email"
+              className="input min-h-[46px] lg:min-h-9"
+              placeholder="you@example.com"
+              value={form.email}
+              onChange={set('email')}
+              autoComplete="email"
+              required
+            />
           </Field>
         </div>
         <Field id="signup-password" label="Password">
-          <PasswordInput id="signup-password" value={form.password} onChange={set('password')} autoComplete="new-password" className="min-h-[46px] lg:min-h-9" />
+          <PasswordInput
+            id="signup-password"
+            value={form.password}
+            onChange={set('password')}
+            autoComplete="new-password"
+            minLength={MIN_PASSWORD}
+            className="min-h-[46px] lg:min-h-9"
+          />
           {form.password && (
             <div className="mt-1.5 flex items-center gap-2.5">
               <div className="flex flex-1 gap-1" aria-hidden>
@@ -150,9 +182,6 @@ const Signup = () => {
               <span className={clsx('text-xs', strength.score >= 3 ? 'text-success' : 'text-muted')}>{strength.label}</span>
             </div>
           )}
-        </Field>
-        <Field id="signup-address" label="Delivery address">
-          <input id="signup-address" className="input min-h-[46px] lg:min-h-9" value={form.address} onChange={set('address')} autoComplete="street-address" required />
         </Field>
 
         {availableGenres.length > 0 && (
