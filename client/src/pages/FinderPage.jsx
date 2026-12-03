@@ -3,17 +3,12 @@ import { Link } from 'react-router-dom';
 import { clsx } from 'clsx';
 import { getAllBooks } from '../api/books';
 import { getGenres } from '../api/genres';
-import { FINDER_LENGTHS, findBooks } from '../api/recommendations';
+import { findBooks } from '../api/recommendations';
+import { FINDER_FORMATS, FINDER_LENGTHS } from '../constants/recommendations';
 import { useMobileChrome } from '../context/MobileChromeContext';
 import BookCover from '../components/BookCover';
 
 // Mockups 1h (desktop) and 2g (mobile), opened from "Not sure what to pick?" on the landing page.
-
-const FORMATS = [
-  { label: 'Print', value: 'print' },
-  { label: 'eBook', value: 'ebook' },
-  { label: 'Either', value: 'either' },
-];
 
 const EMPTY = { genres: [], authors: [], format: '', length: '' };
 const AUTHOR_COUNT = 8;
@@ -163,7 +158,7 @@ const FinderPage = () => {
           </Question>
           <Question n="iii." title="How do you like to read?">
             <div className="grid grid-cols-3 gap-2 lg:flex">
-              {FORMATS.map((f) => (
+              {FINDER_FORMATS.map((f) => (
                 <Chip key={f.value} on={answers.format === f.value} onClick={() => pick('format', f.value)} className="lg:px-[18px]">{f.label}</Chip>
               ))}
             </div>

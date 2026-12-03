@@ -4,6 +4,8 @@ const {
   rankCooccurringIds,
   parseFinderPayload,
   scoreFinderBooks,
+  extractUserSignals,
+  mergeSignalsWithSeedBooks,
 } = require("../controllers/recommendations");
 
 test("rankCooccurringIds tallies favourites, cart lines, and orders while excluding seeds", () => {
@@ -67,4 +69,54 @@ test("scoreFinderBooks ranks by satisfied answers and includes 'writers like the
   );
   assert.deepEqual(res[0].reasons, ["Classics", "George Eliot", "a few weeks"]);
   assert.deepEqual(res[1].reasons, ["Classics", "like George Eliot", "a few weeks"]);
+});
+
+test("scoreFinderBooks includes co-occurring shelf matches when includeCooccurring=true", () => {
+  const books = [
+    { _id: "1", title: "Middlemarch", author: "George Eliot", genres: ["classics"], ratingAverage: 4.5 },
+    { _id: "2", title: "Invisible Cities", author: "Italo Calvino", genres: ["magical-realism"], ratingAverage: 4.8 },
+  ];
+  const res = scoreFinderBooks(
+    books,
+    { genres: ["classics"], authors: [] },
+    { cooccurringIds: new Set(["2"]), includeCooccurring: true }
+  );
+  assert.deepEqual(res.map((r) => r.book._id), ["2", "1"]);
+  assert.deepEqual(res[0].reasons, ["Readers with your shelf"]);
+});
+
+test("extractUserSignals detects empty shelf vs activity vs saved preferences", () => {
+  const empty = extractUserSignals({}, []);
+  assert.equal(empty.needsPreferences, true);
+  assert.equal(empty.hasActivity, false);
+
+  const prefsOnly = extractUserSignals(
+    { favouriteGenres: ["fiction"], favouriteAuthors: ["Ananya"] },
+    []
+  );
+  assert.equal(prefsOnly.needsPreferences, false);
+  assert.equal(prefsOnly.hasActivity, false);
+  assert.equal(prefsOnly.hasExplicitPreferences, true);
+
+  const withActivity = extractUserSignals(
+    { favourites: [{ book: "6766d4a42905a337db407211" }] },
+    [{ status: "cancelled", items: [{ book: "6766d4a42905a337db407299" }] }]
+  );
+  assert.equal(withActivity.needsPreferences, false);
+  assert.equal(withActivity.hasActivity, true);
+  assert.deepEqual(withActivity.seedIds, ["6766d4a42905a337db407211"]);
+});
+
+test("mergeSignalsWithSeedBooks combines saved preferences and activity-derived genres/authors", () => {
+  const merged = mergeSignalsWithSeedBooks(
+    [
+      { genres: ["classics", "poetry"], author: "George Eliot" },
+      { genres: ["classics"], author: "George Eliot" },
+    ],
+    { genres: ["sci-fi"], authors: ["Ursula K. Le Guin"], format: "print", length: "weeks" }
+  );
+  assert.deepEqual(merged.genres, ["sci-fi", "classics", "poetry"]);
+  assert.deepEqual(merged.authors, ["Ursula K. Le Guin", "George Eliot"]);
+  assert.equal(merged.format, "print");
+  assert.equal(merged.length, "weeks");
 });

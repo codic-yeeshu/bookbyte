@@ -411,3 +411,19 @@ POST {{baseUrl}}/auth/refresh
 POST {{baseUrl}}/auth/logout
 
 ###
+GET {{baseUrl}}/recommendations/for-you?limit=6
+Authorization: Bearer {{userToken}}
+
+###
+PUT {{baseUrl}}/recommendations/for-you?limit=6
+Content-Type: application/json
+Authorization: Bearer {{userToken}}
+
+{
+    "genres": ["fiction", "classics"],
+    "authors": ["George Eliot"],
+    "format": "print",
+    "length": "weeks"
+}
+
+###

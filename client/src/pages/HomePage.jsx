@@ -7,6 +7,7 @@ import { getLandingCuration } from '../api/curation';
 import { useAuth } from '../hooks/useAuth';
 import { useBag } from '../hooks/useBag';
 import BookCover from '../components/BookCover';
+import SuggestedForYou from '../components/SuggestedForYou';
 
 // Mockups 1b (desktop) and 2a (mobile).
 
@@ -272,6 +273,7 @@ const HomePage = () => {
       <div className="order-1"><Hero curation={curation} /></div>
       <div className="order-2"><Perks /></div>
       <div className="order-3"><Shelf books={books.slice(0, SHELF_SIZE)} loading={loading} error={error} /></div>
+      {isAuthenticated && <div className="order-3"><SuggestedForYou genres={genres} limit={SHELF_SIZE} /></div>}
       {genres.length > 0 && <Genres genres={genres} />}
       {curation?.staffPick?.book && <StaffPick pick={curation.staffPick} books={books} />}
       <Finder />

@@ -1,5 +1,7 @@
 const mongoose = require("mongoose");
 
+const { TASTE_FORMAT_LIST, TASTE_LENGTH_LIST } = require("../constants/recommendations");
+
 const cartLineSchema = new mongoose.Schema({
   book: {
     type: mongoose.Types.ObjectId,
@@ -163,6 +165,22 @@ const user = new mongoose.Schema(
     favouriteGenres: {
       type: [String],
       default: [],
+    },
+    favouriteAuthors: {
+      type: [String],
+      default: [],
+    },
+    tastePreferences: {
+      format: {
+        type: String,
+        enum: TASTE_FORMAT_LIST,
+        default: "",
+      },
+      length: {
+        type: String,
+        enum: TASTE_LENGTH_LIST,
+        default: "",
+      },
     },
     address: {
       type: String,

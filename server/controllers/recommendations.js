@@ -4,17 +4,17 @@ const User = require("../models/user");
 const Order = require("../models/order");
 const Genre = require("../models/genre");
 const { parsePositiveInt } = require("../utils/parse");
-
-const DEFAULT_ALSO_SHELVED_LIMIT = 6;
-const MAX_ALSO_SHELVED_LIMIT = 24;
-const COOCCURRENCE_USER_CAP = 500;
-
-const FINDER_FORMATS = new Set(["print", "ebook", "either"]);
-const FINDER_LENGTHS = {
-  weekend: { reason: "a weekend", test: (p) => p < 300 },
-  weeks: { reason: "a few weeks", test: (p) => p >= 300 && p <= 600 },
-  long: { reason: "a long read", test: (p) => p > 600 },
-};
+const { toSlug } = require("../utils/slug");
+const {
+  DEFAULT_ALSO_SHELVED_LIMIT,
+  MAX_ALSO_SHELVED_LIMIT,
+  DEFAULT_FOR_YOU_LIMIT,
+  MAX_FOR_YOU_LIMIT,
+  COOCCURRENCE_USER_CAP,
+  TOP_AUTHORS_LIMIT,
+  FINDER_FORMATS,
+  FINDER_LENGTHS,
+} = require("../constants/recommendations");
 
 const titleCaseSlug = (slug) =>
   slug.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
@@ -73,9 +73,13 @@ const parseFinderPayload = (body = {}) => {
     if (!Array.isArray(body.genres) || !body.genres.every((g) => typeof g === "string")) {
       return { error: "genres must be an array of strings" };
     }
+    const seen = new Set();
     for (const g of body.genres) {
-      const cleaned = g.trim().toLowerCase();
-      if (cleaned) genres.push(cleaned);
+      const cleaned = toSlug(g);
+      if (cleaned && !seen.has(cleaned)) {
+        seen.add(cleaned);
+        genres.push(cleaned);
+      }
     }
   }
 
@@ -84,9 +88,14 @@ const parseFinderPayload = (body = {}) => {
     if (!Array.isArray(body.authors) || !body.authors.every((a) => typeof a === "string")) {
       return { error: "authors must be an array of strings" };
     }
+    const seen = new Set();
     for (const a of body.authors) {
       const cleaned = a.trim();
-      if (cleaned) authors.push(cleaned);
+      const key = cleaned.toLowerCase();
+      if (cleaned && !seen.has(key)) {
+        seen.add(key);
+        authors.push(cleaned);
+      }
     }
   }
 
@@ -110,8 +119,8 @@ const parseFinderPayload = (body = {}) => {
 
 const scoreFinderBooks = (
   books,
-  { genres, authors, format, length },
-  { genreNames = new Map(), cooccurringIds = new Set() } = {}
+  { genres = [], authors = [], format = "", length = null },
+  { genreNames = new Map(), cooccurringIds = new Set(), includeCooccurring = false } = {}
 ) => {
   const authorSet = new Set(authors.map((a) => a.toLowerCase()));
   const selectedAuthorGenres = new Map();
@@ -136,18 +145,22 @@ const scoreFinderBooks = (
     const bookGenres = book.genres || [];
     const matchedGenre = bookGenres.find((g) => genres.includes(g));
     const exactAuthor = authorSet.has((book.author || "").toLowerCase());
+    const isCooccurring = cooccurringIds.has(String(book._id));
 
     let similarAuthor = null;
     if (!exactAuthor && authorSet.size) {
       const sharedGenre = bookGenres.find((g) => selectedAuthorGenres.has(g));
       if (sharedGenre) {
         similarAuthor = selectedAuthorGenres.get(sharedGenre);
-      } else if (cooccurringIds.has(String(book._id))) {
+      } else if (isCooccurring) {
         similarAuthor = authors[0];
       }
     }
 
-    if (hasPreference && !matchedGenre && !exactAuthor && !similarAuthor) continue;
+    const cooccurringOnly = includeCooccurring && isCooccurring;
+    if (hasPreference && !matchedGenre && !exactAuthor && !similarAuthor && !cooccurringOnly) {
+      continue;
+    }
 
     const reasons = [];
     let score = 0;
@@ -160,6 +173,12 @@ const scoreFinderBooks = (
       score += 2;
     } else if (similarAuthor) {
       reasons.push(`like ${similarAuthor}`);
+      score += 1;
+    } else if (cooccurringOnly) {
+      reasons.push("Readers with your shelf");
+      score += 2;
+    }
+    if (isCooccurring && !cooccurringOnly && includeCooccurring) {
       score += 1;
     }
     if (span) {
@@ -182,7 +201,11 @@ const scoreFinderBooks = (
 
 // shortcut: caps co-occurrence user sample at 500, upgrade to a precomputed table if user volume grows large
 const findCooccurringBookIds = async (seedBookIds) => {
-  const oids = seedBookIds.map((id) => new mongoose.Types.ObjectId(id));
+  const oids = seedBookIds
+    .filter((id) => mongoose.Types.ObjectId.isValid(id))
+    .map((id) => new mongoose.Types.ObjectId(id));
+  if (!oids.length) return [];
+
   const [users, orderUserIds] = await Promise.all([
     User.find({
       $or: [
@@ -205,6 +228,235 @@ const findCooccurringBookIds = async (seedBookIds) => {
     : [];
 
   return rankCooccurringIds(users, coOrders, seedBookIds);
+};
+
+const extractUserSignals = (user = {}, orders = []) => {
+  const seedSet = new Set();
+  const addId = (id) => {
+    if (id && mongoose.Types.ObjectId.isValid(id)) seedSet.add(String(id));
+  };
+
+  for (const fav of user.favourites || []) addId(fav?.book ?? fav);
+  for (const line of user.cart || []) addId(line?.book ?? line);
+  for (const order of orders) {
+    if (order.status === "cancelled" || order.status === "Canceled") continue;
+    if (Array.isArray(order.items) && order.items.length) {
+      for (const item of order.items) addId(item?.book);
+    } else {
+      addId(order.book);
+    }
+  }
+
+  const genres = Array.isArray(user.favouriteGenres) ? user.favouriteGenres : [];
+  const authors = Array.isArray(user.favouriteAuthors) ? user.favouriteAuthors : [];
+  const format = user.tastePreferences?.format || "";
+  const length = user.tastePreferences?.length || null;
+
+  const hasActivity = seedSet.size > 0;
+  const hasExplicitPreferences =
+    genres.length > 0 || authors.length > 0 || Boolean(format) || Boolean(length);
+
+  return {
+    seedIds: [...seedSet],
+    preferences: { genres, authors, format, length },
+    hasActivity,
+    hasExplicitPreferences,
+    needsPreferences: !hasActivity && !hasExplicitPreferences,
+  };
+};
+
+const mergeSignalsWithSeedBooks = (seedBooks = [], preferences = {}) => {
+  const genreCounts = new Map();
+  const authorCounts = new Map();
+
+  for (const book of seedBooks) {
+    for (const g of book.genres || []) {
+      genreCounts.set(g, (genreCounts.get(g) || 0) + 1);
+    }
+    if (book.author) {
+      authorCounts.set(book.author, (authorCounts.get(book.author) || 0) + 1);
+    }
+  }
+
+  const derivedGenres = [...genreCounts.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .map(([g]) => g);
+  const derivedAuthors = [...authorCounts.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .map(([a]) => a);
+
+  const genres = [...new Set([...(preferences.genres || []), ...derivedGenres])];
+  const seenAuthors = new Set();
+  const authors = [];
+  for (const a of [...(preferences.authors || []), ...derivedAuthors]) {
+    const key = a.toLowerCase();
+    if (!seenAuthors.has(key)) {
+      seenAuthors.add(key);
+      authors.push(a);
+    }
+  }
+
+  return {
+    genres,
+    authors,
+    format: preferences.format || "",
+    length: preferences.length || null,
+  };
+};
+
+const topAuthorsFromBooks = (books = []) => {
+  const counts = new Map();
+  for (const b of books) {
+    if (b.author) counts.set(b.author, (counts.get(b.author) || 0) + 1);
+  }
+  return [...counts.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, TOP_AUTHORS_LIMIT)
+    .map(([author]) => author);
+};
+
+const loadAuthorAndGenreOptions = async () => {
+  const [genreDocs, authorRows] = await Promise.all([
+    Genre.find().select("slug name count").sort({ name: 1 }).lean(),
+    Book.aggregate([
+      { $match: { author: { $nin: [null, ""] } } },
+      { $group: { _id: "$author", count: { $sum: 1 } } },
+      { $sort: { count: -1, _id: 1 } },
+      { $limit: TOP_AUTHORS_LIMIT },
+    ]),
+  ]);
+
+  return {
+    availableGenres: genreDocs,
+    availableAuthors: authorRows.map((r) => r._id),
+  };
+};
+
+const computeForYouList = async (user, orders, limit) => {
+  const signals = extractUserSignals(user, orders);
+  if (signals.needsPreferences) {
+    const options = await loadAuthorAndGenreOptions();
+    return {
+      needsPreferences: true,
+      source: "empty",
+      preferences: signals.preferences,
+      data: [],
+      ...options,
+    };
+  }
+
+  const [books, genreDocs, seedBooks] = await Promise.all([
+    Book.find().lean(),
+    Genre.find().select("slug name").lean(),
+    signals.seedIds.length
+      ? Book.find({ _id: { $in: signals.seedIds } }).select("genres author").lean()
+      : Promise.resolve([]),
+  ]);
+
+  const genreNames = new Map(genreDocs.map((g) => [g.slug, g.name]));
+  const combinedPrefs = mergeSignalsWithSeedBooks(seedBooks, signals.preferences);
+
+  const cooccurrenceSeeds = [...signals.seedIds];
+  if (!cooccurrenceSeeds.length && combinedPrefs.authors.length) {
+    const authorSet = new Set(combinedPrefs.authors.map((a) => a.toLowerCase()));
+    for (const b of books) {
+      if (authorSet.has((b.author || "").toLowerCase())) {
+        cooccurrenceSeeds.push(String(b._id));
+      }
+    }
+  }
+
+  const cooccurringIds = cooccurrenceSeeds.length
+    ? new Set(await findCooccurringBookIds(cooccurrenceSeeds))
+    : new Set();
+
+  const excludeSet = new Set(signals.seedIds);
+  const candidateBooks = books.filter((b) => !excludeSet.has(String(b._id)));
+
+  const scored = scoreFinderBooks(candidateBooks, combinedPrefs, {
+    genreNames,
+    cooccurringIds,
+    includeCooccurring: true,
+  });
+
+  return {
+    needsPreferences: false,
+    source: signals.hasActivity ? "activity" : "preferences",
+    preferences: signals.preferences,
+    availableAuthors: topAuthorsFromBooks(books),
+    data: scored.slice(0, limit),
+  };
+};
+
+const getForYou = async (req, res) => {
+  try {
+    const parsedLimit = parsePositiveInt(req.query.limit, DEFAULT_FOR_YOU_LIMIT);
+    if (parsedLimit.invalid) {
+      return res.status(400).json({ message: "Invalid limit" });
+    }
+    const limit = Math.min(parsedLimit.value, MAX_FOR_YOU_LIMIT);
+
+    const [user, orders] = await Promise.all([
+      User.findById(req.user.id)
+        .select("favourites cart favouriteGenres favouriteAuthors tastePreferences")
+        .lean(),
+      Order.find({ user: req.user.id }).select("items.book book status").lean(),
+    ]);
+
+    if (!user) return res.status(404).json({ message: "User not found" });
+
+    const result = await computeForYouList(user, orders, limit);
+    return res.status(200).json({ status: "Success", ...result });
+  } catch (err) {
+    console.error("Error in recommendations controller, getForYou:", err);
+    return res.status(500).json({ message: "Internal Server Error" });
+  }
+};
+
+const updateForYouPreferences = async (req, res) => {
+  try {
+    const parsedLimit = parsePositiveInt(req.query.limit, DEFAULT_FOR_YOU_LIMIT);
+    if (parsedLimit.invalid) {
+      return res.status(400).json({ message: "Invalid limit" });
+    }
+    const limit = Math.min(parsedLimit.value, MAX_FOR_YOU_LIMIT);
+
+    const parsed = parseFinderPayload(req.body);
+    if (parsed.error) return res.status(400).json({ message: parsed.error });
+
+    if (!parsed.genres.length && !parsed.authors.length && !parsed.format && !parsed.length) {
+      return res.status(400).json({
+        message: "Pick at least one genre, author, format, or length to build your shelf.",
+      });
+    }
+
+    const updatedUser = await User.findByIdAndUpdate(
+      req.user.id,
+      {
+        $set: {
+          favouriteGenres: parsed.genres,
+          favouriteAuthors: parsed.authors,
+          tastePreferences: {
+            format: parsed.format || "",
+            length: parsed.length || "",
+          },
+        },
+      },
+      { new: true }
+    )
+      .select("favourites cart favouriteGenres favouriteAuthors tastePreferences")
+      .lean();
+
+    if (!updatedUser) return res.status(404).json({ message: "User not found" });
+
+    const orders = await Order.find({ user: req.user.id }).select("items.book book status").lean();
+    const result = await computeForYouList(updatedUser, orders, limit);
+
+    return res.status(200).json({ status: "Success", ...result });
+  } catch (err) {
+    console.error("Error in recommendations controller, updateForYouPreferences:", err);
+    return res.status(500).json({ message: "Internal Server Error" });
+  }
 };
 
 const getAlsoShelved = async (req, res) => {
@@ -307,7 +559,11 @@ const finder = async (req, res) => {
 module.exports = {
   getAlsoShelved,
   finder,
+  getForYou,
+  updateForYouPreferences,
   rankCooccurringIds,
   parseFinderPayload,
   scoreFinderBooks,
+  extractUserSignals,
+  mergeSignalsWithSeedBooks,
 };
