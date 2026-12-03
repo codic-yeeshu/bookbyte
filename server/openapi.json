@@ -454,51 +454,50 @@
     "/api/auth/sign-up": {
       "post": {
         "tags": ["Auth"],
-        "summary": "Register a new user account",
+        "summary": "Register a new user account and start a session",
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": ["username", "email", "password", "address"],
+                "required": ["name", "email", "password"],
                 "properties": {
-                  "username": { "type": "string", "minLength": 4, "example": "reader1" },
-                  "email": { "type": "string", "format": "email", "example": "reader1@example.com" },
-                  "password": { "type": "string", "minLength": 5, "example": "secret123" },
-                  "address": { "type": "string", "example": "221B Baker Street" }
+                  "name": { "type": "string", "example": "Ananya Rao" },
+                  "email": { "type": "string", "format": "email", "example": "ananya@example.com" },
+                  "password": { "type": "string", "minLength": 8, "example": "secret1234" },
+                  "favouriteGenres": { "type": "array", "items": { "type": "string" } },
+                  "newsletter": { "type": "boolean" },
+                  "remember": { "type": "boolean", "default": true }
                 }
               }
             }
           }
         },
         "responses": {
-          "200": {
-            "description": "Sign up successful",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/MessageResponse" }
-              }
-            }
-          },
-          "400": { "$ref": "#/components/responses/BadRequest" }
+          "201": { "description": "Account created; returns short-lived access token and sets httpOnly refresh cookie" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "409": { "description": "Email or username already exists" },
+          "429": { "description": "Rate limit exceeded" }
         }
       }
     },
     "/api/auth/sign-in": {
       "post": {
         "tags": ["Auth"],
-        "summary": "Authenticate and obtain a JWT Bearer token",
+        "summary": "Authenticate by email (or legacy username) and password",
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": ["username", "password"],
+                "required": ["password"],
                 "properties": {
+                  "email": { "type": "string", "format": "email", "example": "ananya@example.com" },
                   "username": { "type": "string", "example": "reader1" },
-                  "password": { "type": "string", "example": "secret123" }
+                  "password": { "type": "string", "example": "secret1234" },
+                  "remember": { "type": "boolean", "default": true }
                 }
               }
             }
@@ -506,7 +505,7 @@
         },
         "responses": {
           "200": {
-            "description": "Sign in successful",
+            "description": "Sign in successful; returns short-lived access token and sets httpOnly refresh cookie",
             "content": {
               "application/json": {
                 "schema": {
@@ -521,7 +520,93 @@
               }
             }
           },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "429": { "description": "Rate limit exceeded" }
+        }
+      }
+    },
+    "/api/auth/refresh": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Rotate httpOnly refresh cookie and issue a fresh short-lived access token",
+        "responses": {
+          "200": { "description": "Fresh access token" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Revoke the active refresh session and clear the refresh cookie",
+        "responses": {
+          "200": { "description": "Signed out" }
+        }
+      }
+    },
+    "/api/auth/forgot-password": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Send a 30-minute single-use password reset email (always returns 200 for valid email format)",
+        "responses": {
+          "200": { "description": "Generic confirmation" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "429": { "description": "Rate limit exceeded" }
+        }
+      }
+    },
+    "/api/auth/reset-password": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Set a new password using a valid single-use reset token and revoke active sessions",
+        "responses": {
+          "200": { "description": "Password updated" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "429": { "description": "Rate limit exceeded" }
+        }
+      }
+    },
+    "/api/auth/magic-link": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Email a 15-minute single-use passwordless sign-in link",
+        "responses": {
+          "200": { "description": "Generic confirmation" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "429": { "description": "Rate limit exceeded" }
+        }
+      }
+    },
+    "/api/auth/magic-link/{token}": {
+      "get": {
+        "tags": ["Auth"],
+        "summary": "Exchange a single-use magic-link token for a session and access token",
+        "parameters": [
+          { "name": "token", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Signed in" },
           "400": { "$ref": "#/components/responses/BadRequest" }
+        }
+      }
+    },
+    "/api/auth/google": {
+      "get": {
+        "tags": ["Auth"],
+        "summary": "Redirect to Google OAuth 2.0 consent screen",
+        "responses": {
+          "302": { "description": "Redirect to Google OAuth or login error" },
+          "503": { "description": "Google OAuth not configured" }
+        }
+      }
+    },
+    "/api/auth/google/callback": {
+      "get": {
+        "tags": ["Auth"],
+        "summary": "Handle Google OAuth callback, set refresh cookie, and redirect to /auth/callback",
+        "responses": {
+          "302": { "description": "Redirect to frontend callback or login error" }
         }
       }
     },

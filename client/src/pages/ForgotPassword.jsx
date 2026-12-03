@@ -4,7 +4,7 @@ import { Mail } from 'lucide-react';
 import { requestPasswordReset } from '../api/auth';
 import AuthLayout from '../layout/AuthLayout';
 
-// Mockup 3c. The "sent" state shows once the reset endpoint exists (#24).
+// Mockup 3c.
 
 const ForgotPassword = () => {
   const [email, setEmail] = useState('');
@@ -20,7 +20,7 @@ const ForgotPassword = () => {
       await requestPasswordReset(email);
       setSentTo(email);
     } catch (err) {
-      setError(err.message);
+      setError(err.response?.data?.message || err.message || "Couldn't send a reset link right now.");
     } finally {
       setLoading(false);
     }

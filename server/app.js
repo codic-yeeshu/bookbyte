@@ -5,7 +5,18 @@ const swaggerUi = require("swagger-ui-express");
 const openapi = require("./openapi.json");
 require("dotenv").config();
 
-app.use(cors());
+const allowedOrigins = (process.env.CLIENT_URL || "")
+  .split(",")
+  .map((s) => s.trim())
+  .filter(Boolean);
+
+app.set("trust proxy", 1);
+app.use(
+  cors({
+    origin: allowedOrigins.length ? allowedOrigins : true,
+    credentials: true,
+  })
+);
 app.use(express.json());
 require("./config/dbConn");
 

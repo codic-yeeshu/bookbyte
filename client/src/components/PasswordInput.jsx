@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 
 // Password field with the Show / Hide toggle from the auth mockups.
-const PasswordInput = ({ id, value, onChange, autoComplete, className = '' }) => {
+const PasswordInput = ({ id, value, onChange, autoComplete, className = '', ...rest }) => {
   const [visible, setVisible] = useState(false);
   return (
     <div className="relative">
@@ -12,6 +12,7 @@ const PasswordInput = ({ id, value, onChange, autoComplete, className = '' }) =>
         onChange={onChange}
         autoComplete={autoComplete}
         required
+        {...rest}
         className={`input pr-16 ${className}`}
       />
       <button

@@ -389,3 +389,25 @@ Authorization: Bearer {{adminToken}}
 }
 
 ###
+POST {{baseUrl}}/auth/forgot-password
+Content-Type: application/json
+
+{
+    "email": "reader@example.com"
+}
+
+###
+POST {{baseUrl}}/auth/magic-link
+Content-Type: application/json
+
+{
+    "email": "reader@example.com"
+}
+
+###
+POST {{baseUrl}}/auth/refresh
+
+###
+POST {{baseUrl}}/auth/logout
+
+###
