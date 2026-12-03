@@ -31,7 +31,23 @@ const signUp = async (req, res) => {
 
     const hashPass = await bcrypt.hash(password, 10);
 
-    const newUser = new User({ username, email, password: hashPass, address });
+    const trimmedAddress = typeof address === "string" ? address.trim() : "";
+    const newUser = new User({
+      username,
+      email,
+      password: hashPass,
+      address: trimmedAddress,
+      ...(trimmedAddress && {
+        addresses: [
+          {
+            label: "Default",
+            name: username,
+            line1: trimmedAddress,
+            isDefault: true,
+          },
+        ],
+      }),
+    });
     await newUser.save();
     return res.status(200).json({ message: "SignUp successful" });
   } catch (error) {

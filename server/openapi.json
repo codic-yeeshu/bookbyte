@@ -568,10 +568,10 @@
         }
       }
     },
-    "/api/user/update-address": {
-      "put": {
+    "/api/user/me": {
+      "patch": {
         "tags": ["User"],
-        "summary": "Update authenticated user shipping address",
+        "summary": "Update display name, email (resets emailVerified), or avatar URL",
         "security": [{ "bearerAuth": [] }],
         "requestBody": {
           "required": true,
@@ -579,25 +579,202 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": ["address"],
                 "properties": {
-                  "address": { "type": "string", "example": "42 Library Lane" }
+                  "name": { "type": "string", "example": "Asha Rao" },
+                  "email": { "type": "string", "format": "email" },
+                  "avatar": { "type": "string", "format": "uri" }
                 }
               }
             }
           }
         },
         "responses": {
-          "200": {
-            "description": "Address updated",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/MessageResponse" }
+          "200": { "description": "Profile updated" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "409": { "description": "Email already in use" }
+        }
+      }
+    },
+    "/api/user/me/password": {
+      "put": {
+        "tags": ["User"],
+        "summary": "Change authenticated user's password",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["currentPassword", "newPassword"],
+                "properties": {
+                  "currentPassword": { "type": "string" },
+                  "newPassword": { "type": "string", "minLength": 6 }
+                }
               }
             }
-          },
+          }
+        },
+        "responses": {
+          "200": { "description": "Password updated" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/api/user/me/addresses": {
+      "get": {
+        "tags": ["User"],
+        "summary": "List saved addresses for authenticated user",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": { "description": "Saved addresses" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      },
+      "post": {
+        "tags": ["User"],
+        "summary": "Add an address to the user's address book",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["line1"],
+                "properties": {
+                  "label": { "type": "string", "example": "Home" },
+                  "name": { "type": "string" },
+                  "line1": { "type": "string" },
+                  "line2": { "type": "string" },
+                  "city": { "type": "string" },
+                  "state": { "type": "string" },
+                  "pincode": { "type": "string" },
+                  "phone": { "type": "string" },
+                  "isDefault": { "type": "boolean" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Address added" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/api/user/me/addresses/{addressId}": {
+      "patch": {
+        "tags": ["User"],
+        "summary": "Update a saved address",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "addressId", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Address updated" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
-          "403": { "$ref": "#/components/responses/Unauthorized" }
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "delete": {
+        "tags": ["User"],
+        "summary": "Delete a saved address",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "addressId", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Address deleted" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/user/me/payment-methods": {
+      "get": {
+        "tags": ["User"],
+        "summary": "List saved tokenized payment methods (no raw card numbers or tokens returned)",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": { "description": "Saved payment methods" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      },
+      "post": {
+        "tags": ["User"],
+        "summary": "Save a UPI VPA or tokenized card (last4 only)",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["type"],
+                "properties": {
+                  "type": { "type": "string", "enum": ["upi", "card"] },
+                  "label": { "type": "string" },
+                  "last4": { "type": "string", "example": "4242" },
+                  "vpa": { "type": "string", "example": "reader@okhdfcbank" },
+                  "token": { "type": "string" },
+                  "isDefault": { "type": "boolean" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Payment method added" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/api/user/me/payment-methods/{methodId}": {
+      "delete": {
+        "tags": ["User"],
+        "summary": "Remove a saved payment method",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "methodId", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Payment method removed" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/user/me/preferences": {
+      "patch": {
+        "tags": ["User"],
+        "summary": "Update theme and newsletter preferences",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "theme": { "type": "string", "enum": ["light", "dark", "system"] },
+                  "newsletter": { "type": "boolean" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Preferences updated" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
         }
       }
     },

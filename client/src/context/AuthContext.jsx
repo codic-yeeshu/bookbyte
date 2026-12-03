@@ -1,7 +1,7 @@
 import React, { createContext, useState, useEffect, useContext } from 'react';
 import { getUserInformation } from '../api/auth';
-import api from '../api/axios';
 import { getStoredToken } from '../utils/token';
+import { setThemePreference } from '../utils/themeUtils';
 
 const AuthContext = createContext();
 
@@ -19,6 +19,9 @@ export const AuthProvider = ({ children }) => {
           // Set authorization header for the initial request
           const data = await getUserInformation();
           setUser(data);
+          if (data?.preferences?.theme) {
+            setThemePreference(data.preferences.theme);
+          }
         } catch (error) {
           console.error("Auth initialization failed:", error);
           logout();

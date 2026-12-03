@@ -64,14 +64,64 @@ id: {{userId}}
 }
 
 ###
-PUT {{userUrl}}/update-address
+PATCH {{userUrl}}/me
 Content-Type: application/json
 Authorization: Bearer {{userToken}}
-id: {{userId}}
-# Authorization: Bearer {{adminToken}}
 
 {
-    "address" : "now i know"
+    "name": "Asha Rao"
+}
+
+###
+PUT {{userUrl}}/me/password
+Content-Type: application/json
+Authorization: Bearer {{userToken}}
+
+{
+    "currentPassword": "oldpassword",
+    "newPassword": "newpassword123"
+}
+
+###
+GET {{userUrl}}/me/addresses
+Authorization: Bearer {{userToken}}
+
+###
+POST {{userUrl}}/me/addresses
+Content-Type: application/json
+Authorization: Bearer {{userToken}}
+
+{
+    "label": "Home",
+    "line1": "42 Library Lane",
+    "city": "Bengaluru",
+    "pincode": "560001",
+    "isDefault": true
+}
+
+###
+GET {{userUrl}}/me/payment-methods
+Authorization: Bearer {{userToken}}
+
+###
+POST {{userUrl}}/me/payment-methods
+Content-Type: application/json
+Authorization: Bearer {{userToken}}
+
+{
+    "type": "upi",
+    "label": "Personal UPI",
+    "vpa": "reader@okhdfcbank"
+}
+
+###
+PATCH {{userUrl}}/me/preferences
+Content-Type: application/json
+Authorization: Bearer {{userToken}}
+
+{
+    "theme": "dark",
+    "newsletter": true
 }
 
 ###
