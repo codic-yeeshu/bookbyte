@@ -12,16 +12,14 @@ const {
   addPaymentMethod,
   deletePaymentMethod,
   updatePreferences,
-  updateAddress,
 } = require("../controllers/user");
 const { authenticateToken } = require("../middlewares/userAuth");
 
 userRouter.use(authenticateToken);
 
-// Legacy & stats endpoints
+// User profile & stats endpoints
 userRouter.get("/get-user-information", getUserInfo);
 userRouter.get("/stats", getUserStats);
-userRouter.put("/update-address", updateAddress);
 
 // Account profile & password
 userRouter.patch("/me", updateProfile);

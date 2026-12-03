@@ -10,7 +10,6 @@ import {
   deleteAddress,
   deletePaymentMethod,
   getUserStats,
-  updateAddress,
   updateAddressById,
   updatePreferences,
   updateProfile,
@@ -107,12 +106,17 @@ const AccountCard = ({ user, setUser }) => {
         if (res.data) nextUser = { ...nextUser, ...res.data };
       }
       if (address.trim() && address.trim() !== (user.address || '')) {
-        await updateAddress(address.trim());
+        const def = (nextUser.addresses || []).find((a) => a.isDefault) || nextUser.addresses?.[0];
+        const addrRes = def
+          ? await updateAddressById(def._id, { line1: address.trim() })
+          : await addAddress({
+              label: 'Default',
+              name: nextUser.name || nextUser.username || '',
+              line1: address.trim(),
+              isDefault: true,
+            });
+        nextUser.addresses = addrRes.data || nextUser.addresses;
         nextUser.address = address.trim();
-        const addrs = [...(nextUser.addresses || [])];
-        const defIdx = addrs.findIndex((a) => a.isDefault);
-        if (defIdx >= 0) addrs[defIdx] = { ...addrs[defIdx], line1: address.trim() };
-        nextUser.addresses = addrs;
       }
 
       setUser(nextUser);

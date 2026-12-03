@@ -3,16 +3,17 @@ const mongoose = require("mongoose");
 const User = require("../models/user");
 const Order = require("../models/order");
 const Review = require("../models/review");
-const { normalizeLegacyCart } = require("./cart");
-const { normalizeLegacyFavourites } = require("./favourite");
 const { countBooksBought } = require("./order");
-
-const THEMES = new Set(["light", "dark", "system"]);
-const PAYMENT_TYPES = new Set(["upi", "card"]);
-const FORBIDDEN_CARD_FIELDS = ["cardNumber", "number", "pan", "cvv", "cvc", "expiry"];
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const VPA_RE = /^[^\s@]+@[^\s@]+$/;
-const LAST4_RE = /^\d{4}$/;
+const {
+  THEMES,
+  PAYMENT_TYPES,
+  FORBIDDEN_CARD_FIELDS,
+  ADDRESS_STRING_FIELDS,
+  EMAIL_RE,
+  VPA_RE,
+  LAST4_RE,
+  HTTP_URL_RE,
+} = require("../constants/user");
 
 const extractProfileFields = (body = {}) => {
   const fields = {};
@@ -34,7 +35,7 @@ const extractProfileFields = (body = {}) => {
   if (body.avatar !== undefined) {
     if (typeof body.avatar !== "string") return { error: "avatar must be a string" };
     const trimmed = body.avatar.trim();
-    if (trimmed && !/^https?:\/\/\S+$/i.test(trimmed)) {
+    if (trimmed && !HTTP_URL_RE.test(trimmed)) {
       return { error: "avatar must be a valid http(s) URL" };
     }
     fields.avatar = trimmed;
@@ -63,9 +64,8 @@ const validatePasswordChange = (body = {}) => {
 
 const extractAddressFields = (body = {}, { partial = false } = {}) => {
   const fields = {};
-  const strKeys = ["label", "name", "line1", "line2", "city", "state", "pincode", "phone"];
 
-  for (const key of strKeys) {
+  for (const key of ADDRESS_STRING_FIELDS) {
     if (body[key] !== undefined && body[key] !== null) {
       if (typeof body[key] !== "string") {
         return { error: `${key} must be a string` };
@@ -183,48 +183,9 @@ const syncDefaultAddressString = (userData) => {
   userData.address = def ? def.line1 : "";
 };
 
-// Lazily migrate legacy User.address string into a default addresses[] entry.
-const normalizeLegacyAddress = async (userId) => {
-  if (!mongoose.Types.ObjectId.isValid(userId)) return;
-  const userData = await User.findById(userId)
-    .select("username name address addresses")
-    .lean();
-  if (!userData) return;
-  if (Array.isArray(userData.addresses) && userData.addresses.length > 0) return;
-  if (typeof userData.address !== "string" || !userData.address.trim()) return;
-
-  await User.updateOne(
-    { _id: userId, $or: [{ addresses: { $exists: false } }, { addresses: { $size: 0 } }] },
-    {
-      $set: {
-        addresses: [
-          {
-            _id: new mongoose.Types.ObjectId(),
-            label: "Default",
-            name: userData.name || userData.username || "",
-            line1: userData.address.trim(),
-            line2: "",
-            city: "",
-            state: "",
-            pincode: "",
-            phone: "",
-            isDefault: true,
-          },
-        ],
-      },
-    }
-  );
-};
-
 const getUserInfo = async (req, res) => {
   try {
     const { id } = req.user;
-    await Promise.all([
-      normalizeLegacyCart(id),
-      normalizeLegacyFavourites(id),
-      normalizeLegacyAddress(id),
-    ]);
-
     const data = await User.findById(id).select("-password");
     if (!data) return res.status(404).json({ message: "User not found" });
     return res.status(200).json(data);
@@ -325,7 +286,6 @@ const changePassword = async (req, res) => {
 const getAddresses = async (req, res) => {
   try {
     const { id } = req.user;
-    await normalizeLegacyAddress(id);
     const userData = await User.findById(id).select("addresses").lean();
     if (!userData) return res.status(404).json({ message: "User not found" });
     return res.status(200).json({
@@ -344,7 +304,6 @@ const addAddress = async (req, res) => {
     if (error) return res.status(400).json({ message: error });
 
     const { id } = req.user;
-    await normalizeLegacyAddress(id);
     const userData = await User.findById(id);
     if (!userData) return res.status(404).json({ message: "User not found" });
 
@@ -380,7 +339,6 @@ const updateAddressById = async (req, res) => {
     if (error) return res.status(400).json({ message: error });
 
     const { id } = req.user;
-    await normalizeLegacyAddress(id);
     const userData = await User.findById(id);
     if (!userData) return res.status(404).json({ message: "User not found" });
 
@@ -417,7 +375,6 @@ const deleteAddress = async (req, res) => {
     }
 
     const { id } = req.user;
-    await normalizeLegacyAddress(id);
     const userData = await User.findById(id);
     if (!userData) return res.status(404).json({ message: "User not found" });
 
@@ -546,38 +503,6 @@ const updatePreferences = async (req, res) => {
   }
 };
 
-// Legacy free-text address updater kept in sync with addresses[].
-const updateAddress = async (req, res) => {
-  try {
-    const raw = typeof req.body?.address === "string" ? req.body.address.trim() : "";
-    if (!raw) return res.status(400).json({ message: "address is required" });
-
-    const { id } = req.user;
-    await normalizeLegacyAddress(id);
-    const userData = await User.findById(id);
-    if (!userData) return res.status(404).json({ message: "User not found" });
-
-    userData.address = raw;
-    const def = userData.addresses.find((a) => a.isDefault) || userData.addresses[0];
-    if (def) {
-      def.line1 = raw;
-    } else {
-      userData.addresses.push({
-        label: "Default",
-        name: userData.name || userData.username || "",
-        line1: raw,
-        isDefault: true,
-      });
-    }
-    await userData.save();
-
-    return res.status(200).json({ message: "Address Updated Successfully" });
-  } catch (error) {
-    console.error("Error in user controller, updateAddress:", error);
-    return res.status(500).json({ message: "Internal Server error" });
-  }
-};
-
 module.exports = {
   getUserInfo,
   getUserStats,
@@ -591,8 +516,6 @@ module.exports = {
   addPaymentMethod,
   deletePaymentMethod,
   updatePreferences,
-  updateAddress,
-  normalizeLegacyAddress,
   extractProfileFields,
   validatePasswordChange,
   extractAddressFields,

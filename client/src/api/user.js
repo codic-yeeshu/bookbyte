@@ -10,11 +10,6 @@ export const getUserStats = async () => {
   return response.data;
 };
 
-export const updateAddress = async (address) => {
-  const response = await api.put('/user/update-address', { address });
-  return response.data;
-};
-
 export const updateProfile = async (payload) => {
   const response = await api.patch('/user/me', payload);
   return response.data;

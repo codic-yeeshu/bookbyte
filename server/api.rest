@@ -125,17 +125,6 @@ Authorization: Bearer {{userToken}}
 }
 
 ###
-PUT {{userUrl}}/update-address
-Content-Type: application/json
-Authorization: Bearer {{userToken}}
-id: {{userId}}
-# Authorization: Bearer {{adminToken}}
-
-{
-    "address" : "now i know"
-}
-
-###
 
 
 # ====================================================================================================
