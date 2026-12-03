@@ -1,12 +1,14 @@
 const crypto = require("crypto");
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
+const env = require("../config/env");
 const User = require("../models/user");
 const Session = require("../models/session");
 const AuthToken = require("../models/authToken");
 const NewsletterSubscriber = require("../models/newsletterSubscriber");
 const { toSlug } = require("../utils/slug");
 const { sendEmail } = require("../utils/mailer");
+const { buildPasswordResetEmail, buildMagicLinkEmail } = require("../utils/emailTemplates");
 const {
   parseCookies,
   setRefreshCookie,
@@ -25,10 +27,9 @@ const {
   REFRESH_COOKIE_NAME,
   OAUTH_STATE_COOKIE_NAME,
   EMAIL_RE,
+  LOCAL_ORIGIN_RE,
   DUMMY_BCRYPT_HASH,
 } = require("../constants/auth");
-
-const getJwtSecret = () => process.env.JWT_SECRET;
 
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -44,16 +45,12 @@ const timingSafeEqualStr = (a, b) => {
   return crypto.timingSafeEqual(bufA, bufB);
 };
 
-const LOCAL_ORIGIN_RE = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i;
-
 const getClientOrigin = (req) => {
-  const configured = (process.env.CLIENT_URL || "")
-    .split(",")
-    .map((s) => s.trim().replace(/\/+$/, ""))
-    .filter(Boolean);
-  const reqOrigin = typeof req?.headers?.origin === "string"
-    ? req.headers.origin.trim().replace(/\/+$/, "")
-    : "";
+  const configured = env.clientUrls;
+  const reqOrigin =
+    typeof req?.headers?.origin === "string"
+      ? req.headers.origin.trim().replace(/\/+$/, "")
+      : "";
 
   if (configured.length > 0) {
     return configured.includes(reqOrigin) ? reqOrigin : configured[0];
@@ -61,12 +58,11 @@ const getClientOrigin = (req) => {
   if (LOCAL_ORIGIN_RE.test(reqOrigin)) {
     return reqOrigin;
   }
-  return "http://localhost:5173";
+  return env.defaultClientOrigin;
 };
 
 const getGoogleRedirectUri = (req) => {
-  const configured = (process.env.SERVER_URL || "").trim().replace(/\/+$/, "");
-  const base = configured || `${req.protocol}://${req.get("host")}`;
+  const base = env.serverUrl || `${req.protocol}://${req.get("host")}`;
   return `${base}/api/auth/google/callback`;
 };
 
@@ -88,8 +84,8 @@ const generateUniqueUsername = async (name, email) => {
 };
 
 const validateSignUpPayload = (body = {}) => {
-  const rawEmail = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
-  if (!EMAIL_RE.test(rawEmail)) {
+  const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+  if (!EMAIL_RE.test(email)) {
     return { error: "Please enter a valid email address" };
   }
 
@@ -98,20 +94,15 @@ const validateSignUpPayload = (body = {}) => {
     return { error: `Password must be at least ${MIN_PASSWORD_LENGTH} characters` };
   }
 
-  const rawName = typeof body.name === "string" ? body.name.trim() : "";
-  const rawUsername = typeof body.username === "string" ? body.username.trim() : "";
-  const name = rawName || rawUsername;
+  const name = typeof body.name === "string" ? body.name.trim() : "";
   if (!name) {
     return { error: "Full name is required" };
   }
   if (name.length > 80) {
     return { error: "Full name must be 80 characters or fewer" };
   }
-  if (rawUsername && rawUsername.length < 4) {
-    return { error: "Username must be at least 4 characters" };
-  }
 
-  let favouriteGenres = [];
+  const favouriteGenres = [];
   if (body.favouriteGenres !== undefined) {
     if (!Array.isArray(body.favouriteGenres)) {
       return { error: "favouriteGenres must be an array of genre slugs" };
@@ -132,18 +123,15 @@ const validateSignUpPayload = (body = {}) => {
     return { error: "newsletter must be a boolean" };
   }
 
-  const address = typeof body.address === "string" ? body.address.trim() : "";
   const remember = body.remember === undefined ? true : Boolean(body.remember);
 
   return {
     fields: {
       name,
-      username: rawUsername || null,
-      email: rawEmail,
+      email,
       password,
       favouriteGenres,
       newsletter: Boolean(body.newsletter),
-      address,
       remember,
     },
   };
@@ -151,17 +139,15 @@ const validateSignUpPayload = (body = {}) => {
 
 const validateSignInPayload = (body = {}) => {
   const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
-  const username = typeof body.username === "string" ? body.username.trim() : "";
   const password = typeof body.password === "string" ? body.password : "";
 
-  if ((!email && !username) || !password) {
+  if (!email || !password) {
     return { error: "Email and password are required" };
   }
 
   return {
     fields: {
       email,
-      username,
       password,
       remember: body.remember === undefined ? true : Boolean(body.remember),
     },
@@ -185,7 +171,7 @@ const signAccessToken = (user) =>
       role: user.role,
       id: user._id,
     },
-    getJwtSecret(),
+    env.jwtSecret,
     { expiresIn: ACCESS_TOKEN_TTL }
   );
 
@@ -216,16 +202,7 @@ const signUp = async (req, res) => {
       return res.status(409).json({ message: "An account with that email already exists" });
     }
 
-    let username = fields.username;
-    if (username) {
-      const existingUsername = await User.exists({ username });
-      if (existingUsername) {
-        return res.status(409).json({ message: "Username already exists" });
-      }
-    } else {
-      username = await generateUniqueUsername(fields.name, fields.email);
-    }
-
+    const username = await generateUniqueUsername(fields.name, fields.email);
     const hashPass = await bcrypt.hash(fields.password, 10);
 
     const newUser = await User.create({
@@ -235,17 +212,6 @@ const signUp = async (req, res) => {
       password: hashPass,
       favouriteGenres: fields.favouriteGenres,
       preferences: { theme: "system", newsletter: fields.newsletter },
-      address: fields.address,
-      ...(fields.address && {
-        addresses: [
-          {
-            label: "Default",
-            name: fields.name,
-            line1: fields.address,
-            isDefault: true,
-          },
-        ],
-      }),
     });
 
     if (fields.newsletter) {
@@ -278,15 +244,7 @@ const signIn = async (req, res) => {
     const { fields, error } = validateSignInPayload(req.body);
     if (error) return res.status(400).json({ message: error });
 
-    let existingUser = null;
-    if (fields.email) {
-      existingUser = await findUserByEmailCI(fields.email);
-    }
-    // Keep username fallback for existing accounts and legacy callers.
-    if (!existingUser && (fields.username || !fields.email.includes("@"))) {
-      existingUser = await User.findOne({ username: fields.username || fields.email });
-    }
-
+    const existingUser = await findUserByEmailCI(fields.email);
     const hashToCompare = existingUser?.password || DUMMY_BCRYPT_HASH;
     const matches = await bcrypt.compare(fields.password, hashToCompare);
 
@@ -407,12 +365,7 @@ const forgotPassword = async (req, res) => {
       });
 
       const resetUrl = `${getClientOrigin(req)}/reset-password?token=${rawToken}`;
-      await sendEmail({
-        to: user.email,
-        subject: "Reset your BookByte password",
-        text: `Use this link to set a new BookByte password (valid for 30 minutes):\n\n${resetUrl}\n\nIf you didn't request this, you can safely ignore this email.`,
-        html: `<p>Use this link to set a new BookByte password (valid for 30 minutes):</p><p><a href="${resetUrl}">${resetUrl}</a></p><p>If you didn't request this, you can safely ignore this email.</p>`,
-      });
+      await sendEmail({ to: user.email, ...buildPasswordResetEmail({ resetUrl }) });
     }
 
     return res.status(200).json({
@@ -484,12 +437,7 @@ const requestMagicLink = async (req, res) => {
       });
 
       const signInUrl = `${getClientOrigin(req)}/auth/magic?token=${rawToken}`;
-      await sendEmail({
-        to: user.email,
-        subject: "Your BookByte sign-in link",
-        text: `Click to sign in to BookByte (valid for 15 minutes):\n\n${signInUrl}\n\nIf you didn't request this, you can safely ignore this email.`,
-        html: `<p>Click to sign in to BookByte (valid for 15 minutes):</p><p><a href="${signInUrl}">${signInUrl}</a></p><p>If you didn't request this, you can safely ignore this email.</p>`,
-      });
+      await sendEmail({ to: user.email, ...buildMagicLinkEmail({ signInUrl }) });
     }
 
     return res.status(200).json({
@@ -547,8 +495,7 @@ const verifyMagicLink = async (req, res) => {
 };
 
 const startGoogleAuth = (req, res) => {
-  const clientId = process.env.GOOGLE_CLIENT_ID;
-  const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
+  const { clientId, clientSecret } = env.google;
   const clientOrigin = getClientOrigin(req);
 
   if (!clientId || !clientSecret) {
@@ -570,7 +517,7 @@ const startGoogleAuth = (req, res) => {
     prompt: "select_account",
   });
 
-  return res.redirect(`https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`);
+  return res.redirect(`${env.googleOAuthUrls.authorize}?${params.toString()}`);
 };
 
 const handleGoogleCallback = async (req, res) => {
@@ -585,13 +532,14 @@ const handleGoogleCallback = async (req, res) => {
       return res.redirect(`${clientOrigin}/login?error=google_auth_failed`);
     }
 
-    const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
+    const { clientId, clientSecret } = env.google;
+    const tokenRes = await fetch(env.googleOAuthUrls.token, {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
         code: String(code),
-        client_id: process.env.GOOGLE_CLIENT_ID || "",
-        client_secret: process.env.GOOGLE_CLIENT_SECRET || "",
+        client_id: clientId,
+        client_secret: clientSecret,
         redirect_uri: getGoogleRedirectUri(req),
         grant_type: "authorization_code",
       }),
@@ -605,7 +553,7 @@ const handleGoogleCallback = async (req, res) => {
       return res.redirect(`${clientOrigin}/login?error=google_auth_failed`);
     }
 
-    const profileRes = await fetch("https://openidconnect.googleapis.com/v1/userinfo", {
+    const profileRes = await fetch(env.googleOAuthUrls.userinfo, {
       headers: { Authorization: `Bearer ${tokens.access_token}` },
     });
     if (!profileRes.ok) {

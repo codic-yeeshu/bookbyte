@@ -9,11 +9,4 @@ export const setAccessToken = (token) => {
 
 export const clearAccessToken = () => {
   accessToken = null;
-  // Clear any legacy tokens left over from pre-#24 sessions.
-  try {
-    localStorage.removeItem('token');
-    sessionStorage.removeItem('token');
-  } catch {
-    // Ignore storage access errors in restricted browser contexts.
-  }
 };

@@ -1,3 +1,4 @@
+const env = require("../config/env");
 const {
   REFRESH_COOKIE_NAME,
   OAUTH_STATE_COOKIE_NAME,
@@ -27,7 +28,7 @@ const isSecureRequest = (req) =>
   Boolean(
     req?.secure ||
       req?.headers?.["x-forwarded-proto"] === "https" ||
-      process.env.NODE_ENV === "production"
+      env.isProduction
   );
 
 const cookieBaseOptions = (req, path = "/api/auth") => {

@@ -485,17 +485,16 @@
     "/api/auth/sign-in": {
       "post": {
         "tags": ["Auth"],
-        "summary": "Authenticate by email (or legacy username) and password",
+        "summary": "Authenticate by email and password",
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": ["password"],
+                "required": ["email", "password"],
                 "properties": {
                   "email": { "type": "string", "format": "email", "example": "ananya@example.com" },
-                  "username": { "type": "string", "example": "reader1" },
                   "password": { "type": "string", "example": "secret1234" },
                   "remember": { "type": "boolean", "default": true }
                 }

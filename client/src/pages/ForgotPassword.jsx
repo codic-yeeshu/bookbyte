@@ -4,8 +4,6 @@ import { Mail } from 'lucide-react';
 import { requestPasswordReset } from '../api/auth';
 import AuthLayout from '../layout/AuthLayout';
 
-// Mockup 3c.
-
 const ForgotPassword = () => {
   const [email, setEmail] = useState('');
   const [sentTo, setSentTo] = useState('');

@@ -4,20 +4,11 @@ import { clsx } from 'clsx';
 import toast from 'react-hot-toast';
 import { signUp, getGoogleAuthUrl } from '../api/auth';
 import { getGenres } from '../api/genres';
+import { MEMBER_PERKS, MIN_PASSWORD } from '../constants/auth';
 import { useAuth } from '../hooks/useAuth';
 import AuthLayout from '../layout/AuthLayout';
 import Checkbox from '../components/Checkbox';
 import PasswordInput from '../components/PasswordInput';
-
-// Mockups 3b (desktop) and 3e (mobile).
-
-const MEMBER_PERKS = [
-  { n: 'i.', t: 'Your shelf', d: 'Save books on any device.' },
-  { n: 'ii.', t: 'Order tracking', d: 'Follow every parcel to your door.' },
-  { n: 'iii.', t: 'First look', d: 'See new arrivals a day early.' },
-];
-
-const MIN_PASSWORD = 8;
 
 // Meter from the 3b mockup: 1–4 bars with a short hint.
 const strengthOf = (pw) => {

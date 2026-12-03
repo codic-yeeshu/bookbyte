@@ -9,6 +9,7 @@ const {
   validateResetPasswordPayload,
 } = require("../controllers/auth");
 const { parseCookies } = require("../utils/cookies");
+const { buildPasswordResetEmail, buildMagicLinkEmail } = require("../utils/emailTemplates");
 const { createRateLimiter } = require("../middlewares/rateLimit");
 
 test("validateSignUpPayload enforces email, 8+ char password, name, and favouriteGenres", () => {
@@ -22,10 +23,8 @@ test("validateSignUpPayload enforces email, 8+ char password, name, and favourit
   assert.equal(ok.error, undefined);
   assert.equal(ok.fields.name, "Ananya Rao");
   assert.equal(ok.fields.email, "ananya@example.com");
-  assert.equal(ok.fields.username, null);
   assert.deepEqual(ok.fields.favouriteGenres, ["fiction", "sci-fi"]);
   assert.equal(ok.fields.newsletter, true);
-  assert.equal(ok.fields.address, "");
 
   assert.ok(validateSignUpPayload({ name: "A", email: "bad-email", password: "password123" }).error);
   assert.ok(validateSignUpPayload({ name: "A", email: "a@b.co", password: "short77" }).error);
@@ -38,19 +37,9 @@ test("validateSignUpPayload enforces email, 8+ char password, name, and favourit
       favouriteGenres: "fiction",
     }).error
   );
-
-  // Legacy username-only caller still works
-  const legacy = validateSignUpPayload({
-    username: "reader1",
-    email: "r@example.com",
-    password: "password123",
-  });
-  assert.equal(legacy.error, undefined);
-  assert.equal(legacy.fields.name, "reader1");
-  assert.equal(legacy.fields.username, "reader1");
 });
 
-test("validateSignInPayload accepts email or username and defaults remember=true", () => {
+test("validateSignInPayload requires email and password and defaults remember=true", () => {
   const byEmail = validateSignInPayload({
     email: "  USER@Example.com ",
     password: "password123",
@@ -60,11 +49,13 @@ test("validateSignInPayload accepts email or username and defaults remember=true
   assert.equal(byEmail.fields.email, "user@example.com");
   assert.equal(byEmail.fields.remember, false);
 
-  const byUser = validateSignInPayload({ username: "reader1", password: "password123" });
-  assert.equal(byUser.error, undefined);
-  assert.equal(byUser.fields.username, "reader1");
-  assert.equal(byUser.fields.remember, true);
+  const defaultRemember = validateSignInPayload({
+    email: "user@example.com",
+    password: "password123",
+  });
+  assert.equal(defaultRemember.fields.remember, true);
 
+  assert.ok(validateSignInPayload({ username: "reader1", password: "password123" }).error);
   assert.ok(validateSignInPayload({ password: "password123" }).error);
   assert.ok(validateSignInPayload({ email: "a@b.co" }).error);
 });
@@ -100,6 +91,18 @@ test("getClientOrigin rejects untrusted Origin headers to prevent link poisoning
   );
   if (prev === undefined) delete process.env.CLIENT_URL;
   else process.env.CLIENT_URL = prev;
+});
+
+test("emailTemplates build password reset and magic link messages with target URLs", () => {
+  const reset = buildPasswordResetEmail({ resetUrl: "https://bookbyte.app/reset-password?token=abc" });
+  assert.ok(reset.subject.includes("Reset"));
+  assert.ok(reset.text.includes("https://bookbyte.app/reset-password?token=abc"));
+  assert.ok(reset.html.includes("https://bookbyte.app/reset-password?token=abc"));
+
+  const magic = buildMagicLinkEmail({ signInUrl: "https://bookbyte.app/auth/magic?token=xyz" });
+  assert.ok(magic.subject.includes("sign-in"));
+  assert.ok(magic.text.includes("https://bookbyte.app/auth/magic?token=xyz"));
+  assert.ok(magic.html.includes("https://bookbyte.app/auth/magic?token=xyz"));
 });
 
 test("parseCookies extracts encoded cookie pairs safely", () => {

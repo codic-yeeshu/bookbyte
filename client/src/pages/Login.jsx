@@ -2,27 +2,12 @@ import React, { useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Mail } from 'lucide-react';
 import { signIn, requestMagicLink, getGoogleAuthUrl } from '../api/auth';
+import { ASIDE_COVERS, OAUTH_ERRORS, STACK_ROTATIONS } from '../constants/auth';
 import { useAuth } from '../hooks/useAuth';
 import AuthLayout from '../layout/AuthLayout';
 import BookCover from '../components/BookCover';
 import Checkbox from '../components/Checkbox';
 import PasswordInput from '../components/PasswordInput';
-
-// Mockups 3a (desktop) and 3d (mobile).
-
-const STACK_ROTATIONS = ['-rotate-9', '-rotate-3', 'rotate-3', 'rotate-9'];
-const ASIDE_COVERS = [
-  { title: 'Dracula', author: 'Bram Stoker', tone: 5 },
-  { title: 'Jane Eyre', author: 'Charlotte Brontë', tone: 2 },
-  { title: 'Dorian Gray', author: 'Oscar Wilde', tone: 4 },
-  { title: 'Frankenstein', author: 'Mary Shelley', tone: 6 },
-];
-
-const OAUTH_ERRORS = {
-  google_not_configured: 'Google sign-in is not configured yet. Please use email and password.',
-  google_email_unverified: 'Your Google email address must be verified to sign in.',
-  google_auth_failed: "Google sign-in didn't complete. Please try again.",
-};
 
 const Divider = ({ children }) => (
   <div className="flex items-center gap-3.5 text-[13px] text-muted italic">

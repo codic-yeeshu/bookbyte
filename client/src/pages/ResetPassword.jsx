@@ -2,10 +2,9 @@ import React, { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { resetPassword } from '../api/auth';
+import { MIN_PASSWORD } from '../constants/auth';
 import AuthLayout from '../layout/AuthLayout';
 import PasswordInput from '../components/PasswordInput';
-
-const MIN_PASSWORD = 8;
 
 const ResetPassword = () => {
   const [searchParams] = useSearchParams();

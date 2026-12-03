@@ -15,6 +15,7 @@ const AUTH_TOKEN_TYPE_LIST = ["password-reset", "magic-link"];
 const AUTH_TOKEN_TYPES = new Set(AUTH_TOKEN_TYPE_LIST);
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const LOCAL_ORIGIN_RE = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i;
 
 const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
 const RATE_LIMIT_MAX_ATTEMPTS = 15;
@@ -37,6 +38,7 @@ module.exports = {
   AUTH_TOKEN_TYPE_LIST,
   AUTH_TOKEN_TYPES,
   EMAIL_RE,
+  LOCAL_ORIGIN_RE,
   RATE_LIMIT_WINDOW_MS,
   RATE_LIMIT_MAX_ATTEMPTS,
   DUMMY_BCRYPT_HASH,
