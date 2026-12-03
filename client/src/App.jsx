@@ -24,6 +24,7 @@ import NewNotablePage from './pages/NewNotablePage';
 import CollectionsPage from './pages/CollectionsPage';
 import CollectionDetailsPage from './pages/CollectionDetailsPage';
 import JournalPage from './pages/JournalPage';
+import JournalPostPage from './pages/JournalPostPage';
 import { Toaster } from 'react-hot-toast';
 
 function App() {
@@ -100,6 +101,7 @@ function App() {
             <Route path="/collections" element={<CollectionsPage />} />
             <Route path="/collections/:slug" element={<CollectionDetailsPage />} />
             <Route path="/journal" element={<JournalPage />} />
+            <Route path="/journal/:slug" element={<JournalPostPage />} />
             <Route path="/finder" element={<FinderPage />} />
             <Route path="/about" element={<AboutPage />} />
 

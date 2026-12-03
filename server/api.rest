@@ -368,3 +368,24 @@ Authorization: Bearer {{adminToken}}
 }
 
 ###
+GET {{baseUrl}}/journal?kind=essay&page=1&limit=12
+
+###
+GET {{baseUrl}}/journal/in-defence-of-re-reading
+
+###
+POST {{baseUrl}}/journal
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+    "title": "In defence of re-reading",
+    "kind": "essay",
+    "dek": "The second time through is where a book really starts talking back.",
+    "body": "The first reading belongs to plot; the second belongs to voice.",
+    "author": "Ananya Rao",
+    "featured": true,
+    "status": "published"
+}
+
+###
