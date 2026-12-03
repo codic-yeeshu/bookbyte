@@ -3,11 +3,10 @@ import { Link } from 'react-router-dom';
 import { clsx } from 'clsx';
 import { SlidersHorizontal } from 'lucide-react';
 import {
-  FINDER_FORMATS,
-  FINDER_LENGTHS,
   getForYou,
   saveForYouPreferences,
 } from '../api/recommendations';
+import { FINDER_FORMATS, FINDER_LENGTHS } from '../constants/recommendations';
 import BookCover from './BookCover';
 
 const Chip = ({ on, onClick, italic, children }) => (
