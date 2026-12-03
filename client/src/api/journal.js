@@ -1,6 +1,13 @@
-import { JOURNAL } from '../mocks/journal';
+import api from './axios';
 
-// TODO(#23): replace with api.get('/journal', { params: { kind } }) once posts exist.
-export const getJournal = async () => {
-  return { status: 'Success', ...JOURNAL };
+export const getJournal = async ({ kind, page = 1, limit = 12 } = {}) => {
+  const params = { page, limit };
+  if (kind && kind !== 'all') params.kind = kind;
+  const response = await api.get('/journal', { params });
+  return response.data;
+};
+
+export const getJournalPost = async (slug) => {
+  const response = await api.get(`/journal/${encodeURIComponent(slug)}`);
+  return response.data;
 };

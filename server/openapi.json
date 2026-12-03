@@ -23,7 +23,9 @@
     { "name": "Cart" },
     { "name": "Favourites" },
     { "name": "Orders" },
-    { "name": "Newsletter" }
+    { "name": "Newsletter" },
+    { "name": "Collections" },
+    { "name": "Journal" }
   ],
   "components": {
     "securitySchemes": {
@@ -2624,6 +2626,89 @@
         ],
         "responses": {
           "200": { "description": "Collection deleted" },
+          "403": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/journal": {
+      "get": {
+        "tags": ["Journal"],
+        "summary": "List published journal posts with optional kind filter and featured post",
+        "parameters": [
+          { "name": "kind", "in": "query", "schema": { "type": "string", "enum": ["essay", "interview", "reading-list", "shop-notes"] } },
+          { "name": "page", "in": "query", "schema": { "type": "integer", "minimum": 1, "default": 1 } },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 50, "default": 12 } }
+        ],
+        "responses": {
+          "200": { "description": "Featured post and paginated post summaries" },
+          "400": { "$ref": "#/components/responses/BadRequest" }
+        }
+      },
+      "post": {
+        "tags": ["Journal"],
+        "summary": "Create a journal post (admin only)",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "201": { "description": "Post created" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "$ref": "#/components/responses/Unauthorized" },
+          "409": { "description": "Slug already exists" }
+        }
+      }
+    },
+    "/api/journal/admin/all": {
+      "get": {
+        "tags": ["Journal"],
+        "summary": "List all journal posts including drafts (admin only)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "status", "in": "query", "schema": { "type": "string", "enum": ["draft", "published"] } },
+          { "name": "kind", "in": "query", "schema": { "type": "string", "enum": ["essay", "interview", "reading-list", "shop-notes"] } }
+        ],
+        "responses": {
+          "200": { "description": "All posts" },
+          "403": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/api/journal/{slug}": {
+      "get": {
+        "tags": ["Journal"],
+        "summary": "Get a published journal post by slug with full body and linked books",
+        "parameters": [
+          { "name": "slug", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Full journal post" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/journal/{id}": {
+      "put": {
+        "tags": ["Journal"],
+        "summary": "Update or publish/unpublish a journal post (admin only)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Post updated" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "delete": {
+        "tags": ["Journal"],
+        "summary": "Delete a journal post (admin only)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Post deleted" },
           "403": { "$ref": "#/components/responses/Unauthorized" },
           "404": { "$ref": "#/components/responses/NotFound" }
         }
