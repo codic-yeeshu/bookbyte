@@ -1,5 +1,5 @@
 import api from './axios';
-import { NEW_AND_NOTABLE } from '../mocks/newNotable';
+import { getBestsellers, getComingSoon } from './books';
 
 export const getLandingCuration = async () => {
   const response = await api.get('/curation/landing');
@@ -26,22 +26,35 @@ export const deletePick = async (id) => {
   return response.data;
 };
 
-// TODO(#21): replace bestsellers and comingSoon mocks once those endpoints exist.
-export const getNewAndNotable = async () => {
-  let featured = NEW_AND_NOTABLE.featured;
-  try {
-    const { data = [] } = await getPicks({ type: 'new-notable', active: true });
-    if (data[0]?.book) {
-      const pick = data[0];
-      featured = {
-        book: pick.book,
-        label: pick.label || 'Out this week',
-        subtitle: pick.subtitle || pick.book.subtitle || '',
-        blurb: pick.quote || pick.notes || pick.book.desc || '',
-      };
-    }
-  } catch {
-    // keep fallback featured card if picks cannot be loaded
+export const getNewAndNotable = async ({ period = 'week' } = {}) => {
+  const [picksRes, bestsellersRes, comingSoonRes] = await Promise.allSettled([
+    getPicks({ type: 'new-notable', active: true }),
+    getBestsellers({ period, limit: 6 }),
+    getComingSoon({ limit: 12 }),
+  ]);
+
+  const picks = picksRes.status === 'fulfilled' ? picksRes.value?.data || [] : [];
+  const bestsellers = bestsellersRes.status === 'fulfilled' ? bestsellersRes.value?.data || [] : [];
+  const comingSoon = comingSoonRes.status === 'fulfilled' ? comingSoonRes.value?.data || [] : [];
+
+  let featured = null;
+  if (picks[0]?.book) {
+    const pick = picks[0];
+    featured = {
+      book: pick.book,
+      label: pick.label || 'Out this week',
+      subtitle: pick.subtitle || pick.book.subtitle || '',
+      blurb: pick.quote || pick.notes || pick.book.desc || '',
+    };
+  } else if (bestsellers[0]?.book) {
+    const top = bestsellers[0].book;
+    featured = {
+      book: top,
+      label: 'Out this week',
+      subtitle: top.subtitle || '',
+      blurb: top.desc || '',
+    };
   }
-  return { status: 'Success', data: { ...NEW_AND_NOTABLE, featured } };
+
+  return { status: 'Success', data: { featured, bestsellers, comingSoon } };
 };

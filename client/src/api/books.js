@@ -50,3 +50,13 @@ export const getBookById = async (bookId) => {
   const response = await api.get(`/book/get-book-by-id/${bookId}`);
   return response.data;
 };
+
+export const getBestsellers = async ({ period = 'week', limit = 6 } = {}) => {
+  const response = await api.get('/book/bestsellers', { params: { period, limit } });
+  return response.data;
+};
+
+export const getComingSoon = async ({ limit = 12 } = {}) => {
+  const response = await api.get('/book/coming-soon', { params: { limit } });
+  return response.data;
+};

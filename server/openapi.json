@@ -75,6 +75,7 @@
           "publisher": { "type": "string", "example": "Penguin" },
           "publishedYear": { "type": "integer", "example": 1925 },
           "editionYear": { "type": "integer", "example": 2021 },
+          "releaseDate": { "type": "string", "format": "date-time", "nullable": true },
           "isbn": { "type": "string", "example": "0141182636" },
           "isbn13": { "type": "string", "example": "978-0-14-118263-6" },
           "dimensions": { "type": "string", "example": "13 × 20 cm" },
@@ -858,6 +859,70 @@
               }
             }
           }
+        }
+      }
+    },
+    "/api/book/bestsellers": {
+      "get": {
+        "tags": ["Books"],
+        "summary": "Get bestseller list with rank movement vs previous weekly snapshot",
+        "parameters": [
+          { "name": "period", "in": "query", "schema": { "type": "string", "enum": ["week", "month"], "default": "week" } },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 24, "default": 6 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ranked bestsellers with previousRank",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "string", "example": "Success" },
+                    "period": { "type": "string", "enum": ["week", "month"] },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "book": { "$ref": "#/components/schemas/Book" },
+                          "rank": { "type": "integer", "example": 1 },
+                          "previousRank": { "type": "integer", "nullable": true, "example": 3 }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" }
+        }
+      }
+    },
+    "/api/book/coming-soon": {
+      "get": {
+        "tags": ["Books"],
+        "summary": "Get upcoming releases sorted by releaseDate ascending",
+        "parameters": [
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 50, "default": 12 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Upcoming books",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "string", "example": "Success" },
+                    "data": { "type": "array", "items": { "$ref": "#/components/schemas/Book" } }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" }
         }
       }
     },

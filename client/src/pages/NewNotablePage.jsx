@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { clsx } from 'clsx';
 import toast from 'react-hot-toast';
-import { getAllBooks } from '../api/books';
+import { getAllBooks, getBestsellers } from '../api/books';
 import { getNewAndNotable } from '../api/curation';
 import { useBag } from '../hooks/useBag';
 import BookCover from '../components/BookCover';
@@ -16,6 +16,7 @@ const VIEWS = [
 ];
 
 const ARRIVALS = { week: 6, month: 12 };
+const FORMAT_LABELS = { hardcover: 'Hardcover', paperback: 'Paperback', ebook: 'eBook', audiobook: 'Audiobook' };
 
 const weekOf = () => {
   const d = new Date();
@@ -26,24 +27,25 @@ const weekOf = () => {
 const formatDate = (d) => new Date(d).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
 
 const movement = ({ rank, previousRank }) => {
-  if (previousRank === null) return 'New';
+  if (previousRank === null || previousRank === undefined) return 'New';
   if (previousRank === rank) return '—';
   return previousRank > rank ? `▲ ${previousRank - rank}` : `▼ ${rank - previousRank}`;
 };
 
-// TODO(#21): pre-orders.
-const preorder = (title) => toast(`Pre-orders for ${title} open soon.`);
-
 const Featured = ({ featured, onAdd }) => (
   <div className="flex gap-5 rounded-md border border-accent p-5 lg:grid lg:grid-cols-[280px_1fr] lg:items-center lg:gap-12 lg:border-0 lg:p-0">
-    <BookCover book={featured.book} tone={1} titleSize={15} shadow="lg" className="w-[110px] shrink-0 lg:w-auto" />
+    <Link to={`/book/${featured.book._id}`} aria-label={featured.book.title}>
+      <BookCover book={featured.book} tone={1} titleSize={15} shadow="lg" className="w-[110px] shrink-0 lg:w-auto" />
+    </Link>
     <div className="flex flex-col gap-2 lg:gap-[18px]">
       <span className="tag tag-accent self-start">{featured.label}</span>
-      <h2 className="m-0 text-[26px] leading-none font-normal lg:text-[56px]">{featured.book.title}</h2>
+      <Link to={`/book/${featured.book._id}`} className="text-ink no-underline hover:text-accent">
+        <h2 className="m-0 text-[26px] leading-none font-normal lg:text-[56px]">{featured.book.title}</h2>
+      </Link>
       <span className="font-heading text-sm text-muted italic lg:text-[22px]">
         {featured.book.author}{featured.subtitle && <> · {featured.subtitle}</>}
       </span>
-      {featured.blurb && <p className="m-0 hidden text-[15px] leading-[1.65] text-muted lg:block">{featured.blurb}</p>}
+      {featured.blurb && <p className="m-0 hidden line-clamp-3 text-[15px] leading-[1.65] text-muted lg:block">{featured.blurb}</p>}
       <div className="mt-1 flex items-center gap-3">
         <button type="button" onClick={onAdd} className="btn btn-primary btn-block lg:w-auto">
           <span className="lg:hidden">Add</span><span className="hidden lg:inline">Add to bag</span> · ₹{featured.book.price}
@@ -58,74 +60,120 @@ const Featured = ({ featured, onAdd }) => (
 const Bestsellers = ({ list }) => (
   <div className="flex flex-col">
     <span className="border-b border-ink pb-2.5 font-heading text-[30px] font-normal lg:text-[26px] lg:font-medium">The bestseller list</span>
-    {list.map((b) => (
-      <Link
-        key={b.rank}
-        to={`/discover?q=${encodeURIComponent(b.title)}`}
-        className="grid grid-cols-[46px_1fr_auto] items-baseline gap-3 border-b border-divider py-3 text-ink no-underline hover:text-accent lg:grid-cols-[40px_1fr_auto]"
-      >
-        <span className="font-heading text-[28px] leading-none text-accent tabular-nums">{b.rank}</span>
-        <span className="flex flex-col">
-          <span className="font-heading text-[19px] leading-[1.15] font-semibold">{b.title}</span>
-          <span className="text-xs text-muted italic">{b.author}</span>
-        </span>
-        <span className="text-xs text-muted">{movement(b)}</span>
-      </Link>
-    ))}
+    {list.length === 0 ? (
+      <p className="m-0 py-6 text-sm text-muted italic">No bestsellers ranked yet.</p>
+    ) : (
+      list.map((entry) => {
+        const book = entry.book || entry;
+        return (
+          <Link
+            key={book._id || entry.rank}
+            to={book._id ? `/book/${book._id}` : `/discover?q=${encodeURIComponent(book.title)}`}
+            className="grid grid-cols-[46px_1fr_auto] items-baseline gap-3 border-b border-divider py-3 text-ink no-underline hover:text-accent lg:grid-cols-[40px_1fr_auto]"
+          >
+            <span className="font-heading text-[28px] leading-none text-accent tabular-nums">{entry.rank}</span>
+            <span className="flex flex-col">
+              <span className="font-heading text-[19px] leading-[1.15] font-semibold">{book.title}</span>
+              <span className="text-xs text-muted italic">{book.author}</span>
+            </span>
+            <span className="text-xs text-muted">{movement(entry)}</span>
+          </Link>
+        );
+      })
+    )}
   </div>
 );
 
-const ComingSoon = ({ list }) => (
+const ComingSoon = ({ list, onPreorder }) => (
   <section className="flex flex-col gap-4">
     <h2 className="m-0 text-[32px] font-normal lg:text-[44px]">Coming <em>soon</em></h2>
-    <table className="hidden w-full border-collapse text-sm lg:table">
-      <thead>
-        <tr className="border-b border-divider text-left text-[11px] tracking-[.08em] text-ink/60 uppercase">
-          {['Release', 'Title', 'Author', 'Format', ''].map((h) => <th key={h} className="p-2.5 font-normal">{h}</th>)}
-        </tr>
-      </thead>
-      <tbody>
-        {list.map((c) => (
-          <tr key={c.title} className="border-b border-divider hover:bg-ink/[.04]">
-            <td className="w-[140px] p-2.5 tabular-nums">{formatDate(c.releaseDate)}</td>
-            <td className="p-2.5 font-heading text-[19px] font-semibold">{c.title}</td>
-            <td className="p-2.5 text-muted italic">{c.author}</td>
-            <td className="p-2.5">{c.format}</td>
-            <td className="p-2.5 text-right">
-              <button type="button" onClick={() => preorder(c.title)} className="btn btn-secondary px-3 py-[5px] text-[13px]">Pre-order · ₹{c.price}</button>
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-    <div className="flex flex-col lg:hidden">
-      {list.map((c) => (
-        <div key={c.title} className="flex items-center justify-between gap-3 border-b border-divider py-3.5">
-          <div className="flex flex-col">
-            <span className="text-xs text-accent-ink tabular-nums">{formatDate(c.releaseDate)}</span>
-            <span className="font-heading text-xl font-semibold">{c.title}</span>
-            <span className="text-xs text-muted italic">{c.author}</span>
-          </div>
-          <button type="button" onClick={() => preorder(c.title)} className="btn btn-secondary min-h-10 text-[13px]">Pre-order</button>
+    {list.length === 0 ? (
+      <p className="m-0 border-y border-divider py-6 text-muted italic">No upcoming releases announced yet — check back soon.</p>
+    ) : (
+      <>
+        <table className="hidden w-full border-collapse text-sm lg:table">
+          <thead>
+            <tr className="border-b border-divider text-left text-[11px] tracking-[.08em] text-ink/60 uppercase">
+              {['Release', 'Title', 'Author', 'Format', ''].map((h) => <th key={h} className="p-2.5 font-normal">{h}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {list.map((c) => (
+              <tr key={c._id || c.title} className="border-b border-divider hover:bg-ink/[.04]">
+                <td className="w-[140px] p-2.5 tabular-nums">{formatDate(c.releaseDate)}</td>
+                <td className="p-2.5 font-heading text-[19px] font-semibold">
+                  <Link to={`/book/${c._id}`} className="text-ink no-underline hover:text-accent">{c.title}</Link>
+                </td>
+                <td className="p-2.5 text-muted italic">{c.author}</td>
+                <td className="p-2.5">{FORMAT_LABELS[c.format] || c.format || 'Paperback'}</td>
+                <td className="p-2.5 text-right">
+                  <button type="button" onClick={() => onPreorder(c)} className="btn btn-secondary px-3 py-[5px] text-[13px]">Pre-order · ₹{c.price}</button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <div className="flex flex-col lg:hidden">
+          {list.map((c) => (
+            <div key={c._id || c.title} className="flex items-center justify-between gap-3 border-b border-divider py-3.5">
+              <div className="flex flex-col">
+                <span className="text-xs text-accent-ink tabular-nums">{formatDate(c.releaseDate)}</span>
+                <Link to={`/book/${c._id}`} className="font-heading text-xl font-semibold text-ink no-underline">{c.title}</Link>
+                <span className="text-xs text-muted italic">{c.author}</span>
+              </div>
+              <button type="button" onClick={() => onPreorder(c)} className="btn btn-secondary min-h-10 text-[13px]">Pre-order</button>
+            </div>
+          ))}
         </div>
-      ))}
-    </div>
+      </>
+    )}
   </section>
 );
 
 const NewNotablePage = () => {
-  const { addCuratedToBag } = useBag();
+  const { addToBag, addCuratedToBag } = useBag();
   const [view, setView] = useState('week');
   const [data, setData] = useState(null);
+  const [bestsellers, setBestsellers] = useState([]);
   const [books, setBooks] = useState([]);
   const [booksStatus, setBooksStatus] = useState('loading');
+  const isFirstView = useRef(true);
 
   useEffect(() => {
-    getNewAndNotable().then((res) => setData(res.data)).catch(() => {});
+    getNewAndNotable({ period: 'week' })
+      .then((res) => {
+        setData(res.data);
+        setBestsellers(res.data?.bestsellers || []);
+      })
+      .catch(() => {});
     getAllBooks({ sort: 'new', limit: ARRIVALS.month })
-      .then((res) => { setBooks(res.data || []); setBooksStatus('ready'); })
+      .then((res) => {
+        const now = Date.now();
+        const released = (res.data || []).filter((b) => !b.releaseDate || new Date(b.releaseDate).getTime() <= now);
+        setBooks(released);
+        setBooksStatus('ready');
+      })
       .catch((err) => { console.error(err); setBooksStatus('error'); });
   }, []);
+
+  useEffect(() => {
+    if (isFirstView.current) {
+      isFirstView.current = false;
+      return;
+    }
+    if (view !== 'week' && view !== 'month') return;
+    getBestsellers({ period: view, limit: 6 })
+      .then((res) => setBestsellers(res.data || []))
+      .catch(() => {});
+  }, [view]);
+
+  const handlePreorder = (book) => {
+    if (!book?._id) {
+      toast(`Pre-orders for ${book?.title || 'this book'} open soon.`);
+      return;
+    }
+    addToBag(book._id);
+  };
 
   const arrivals = books.slice(0, ARRIVALS[view] ?? 0);
 
@@ -151,9 +199,11 @@ const NewNotablePage = () => {
       <div className="page flex flex-col gap-11 pt-5 lg:gap-16 lg:pt-14 lg:pb-20">
         {data && view !== 'coming' && (
           <div className="flex flex-col gap-11 lg:grid lg:grid-cols-[1fr_1px_380px] lg:gap-14">
-            <Featured featured={data.featured} onAdd={() => addCuratedToBag(data.featured.book, books)} />
+            {data.featured && (
+              <Featured featured={data.featured} onAdd={() => addCuratedToBag(data.featured.book, books)} />
+            )}
             <div className="hidden bg-divider lg:block" />
-            <Bestsellers list={data.bestsellers} />
+            <Bestsellers list={bestsellers} />
           </div>
         )}
 
@@ -181,7 +231,7 @@ const NewNotablePage = () => {
           </section>
         )}
 
-        {data && view !== 'month' && <ComingSoon list={data.comingSoon} />}
+        {data && view !== 'month' && <ComingSoon list={data.comingSoon} onPreorder={handlePreorder} />}
       </div>
     </div>
   );

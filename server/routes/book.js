@@ -11,6 +11,7 @@ const {
 const { authenticateToken } = require("../middlewares/userAuth");
 const { getBookReviews, createReview } = require("../controllers/review");
 const { getAlsoShelved } = require("../controllers/recommendations");
+const { getBestsellers, getComingSoon } = require("../controllers/bestsellers");
 
 // add book --admin
 bookRouter.post("/add-book", authenticateToken, addBook);
@@ -29,6 +30,10 @@ bookRouter.get("/get-recent-books", getRecentBooks);
 
 // get 4 random books
 bookRouter.get("/get-random-books", getRandomBooks);
+
+// bestsellers & upcoming releases (registered before /:id routes)
+bookRouter.get("/bestsellers", getBestsellers);
+bookRouter.get("/coming-soon", getComingSoon);
 
 // get book by id
 bookRouter.get("/get-book-by-id/:bookid", getBookById);

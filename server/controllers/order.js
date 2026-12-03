@@ -97,6 +97,8 @@ const normalizeOrderItems = (order) => {
       format: item.format || "paperback",
       qty: item.qty >= 1 ? item.qty : 1,
       unitPrice: Number.isFinite(item.unitPrice) ? item.unitPrice : 0,
+      preorder: Boolean(item.preorder),
+      ...(item.releaseDate && { releaseDate: item.releaseDate }),
     }));
   }
   if (order.book) {
@@ -236,16 +238,22 @@ const createOrder = async (req, res) => {
       userUsageCount,
     });
 
-    const items = selectedLines.map((l) => ({
-      book: l.book._id,
-      title: l.book.title,
-      author: l.book.author || "",
-      format: l.format,
-      qty: l.qty,
-      unitPrice: l.unitPrice,
-    }));
-
     const now = new Date();
+    const items = selectedLines.map((l) => {
+      const release = l.book.releaseDate ? new Date(l.book.releaseDate) : null;
+      const isPreorder = Boolean(release && !Number.isNaN(release.getTime()) && release > now);
+      return {
+        book: l.book._id,
+        title: l.book.title,
+        author: l.book.author || "",
+        format: l.format,
+        qty: l.qty,
+        unitPrice: l.unitPrice,
+        preorder: isPreorder,
+        ...(isPreorder && { releaseDate: release }),
+      };
+    });
+
     let created = null;
     for (let attempt = 0; attempt < 5; attempt++) {
       try {
