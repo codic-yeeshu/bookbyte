@@ -350,3 +350,21 @@ GET {{userUrl}}/stats
 Authorization: Bearer {{userToken}}
 
 ###
+GET {{baseUrl}}/collections
+
+###
+GET {{baseUrl}}/collections/the-gothic-winter?page=1&limit=24
+
+###
+POST {{baseUrl}}/collections
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+    "title": "The Gothic Winter",
+    "description": "Long nights and crumbling houses",
+    "curator": "Ananya",
+    "published": true
+}
+
+###

@@ -2553,6 +2553,81 @@
           "400": { "$ref": "#/components/responses/BadRequest" }
         }
       }
+    },
+    "/api/collections": {
+      "get": {
+        "tags": ["Collections"],
+        "summary": "List published collections and the active collection of the month",
+        "responses": {
+          "200": { "description": "Featured collection and curated shelves list" }
+        }
+      },
+      "post": {
+        "tags": ["Collections"],
+        "summary": "Create a curated collection (admin only)",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "201": { "description": "Collection created" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "$ref": "#/components/responses/Unauthorized" },
+          "409": { "description": "Slug already exists" }
+        }
+      }
+    },
+    "/api/collections/admin/all": {
+      "get": {
+        "tags": ["Collections"],
+        "summary": "List all collections including unpublished drafts (admin only)",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": { "description": "All collections" },
+          "403": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/api/collections/{slug}": {
+      "get": {
+        "tags": ["Collections"],
+        "summary": "Get a published collection by slug with paginated books",
+        "parameters": [
+          { "name": "slug", "in": "path", "required": true, "schema": { "type": "string" } },
+          { "name": "page", "in": "query", "schema": { "type": "integer", "minimum": 1, "default": 1 } },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 24 } }
+        ],
+        "responses": {
+          "200": { "description": "Collection details and paginated books" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/collections/{id}": {
+      "put": {
+        "tags": ["Collections"],
+        "summary": "Update a collection (admin only)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Collection updated" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "delete": {
+        "tags": ["Collections"],
+        "summary": "Delete a collection (admin only)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Collection deleted" },
+          "403": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
     }
   }
 }
