@@ -50,6 +50,84 @@ const favouriteSchema = new mongoose.Schema(
   { _id: false }
 );
 
+const addressSchema = new mongoose.Schema({
+  label: {
+    type: String,
+    trim: true,
+    default: "Home",
+  },
+  name: {
+    type: String,
+    trim: true,
+    default: "",
+  },
+  line1: {
+    type: String,
+    required: true,
+    trim: true,
+  },
+  line2: {
+    type: String,
+    trim: true,
+    default: "",
+  },
+  city: {
+    type: String,
+    trim: true,
+    default: "",
+  },
+  state: {
+    type: String,
+    trim: true,
+    default: "",
+  },
+  pincode: {
+    type: String,
+    trim: true,
+    default: "",
+  },
+  phone: {
+    type: String,
+    trim: true,
+    default: "",
+  },
+  isDefault: {
+    type: Boolean,
+    default: false,
+  },
+});
+
+const paymentMethodSchema = new mongoose.Schema({
+  type: {
+    type: String,
+    required: true,
+    enum: ["upi", "card"],
+  },
+  label: {
+    type: String,
+    trim: true,
+    default: "",
+  },
+  last4: {
+    type: String,
+    trim: true,
+  },
+  vpa: {
+    type: String,
+    trim: true,
+  },
+  // Gateway token only — raw card numbers are never stored.
+  token: {
+    type: String,
+    trim: true,
+    select: false,
+  },
+  isDefault: {
+    type: Boolean,
+    default: false,
+  },
+});
+
 const user = new mongoose.Schema(
   {
     username: {
@@ -57,10 +135,19 @@ const user = new mongoose.Schema(
       required: true,
       unique: true,
     },
+    name: {
+      type: String,
+      trim: true,
+      default: "",
+    },
     email: {
       type: String,
       required: true,
       unique: true,
+    },
+    emailVerified: {
+      type: Boolean,
+      default: true,
     },
     password: {
       type: String,
@@ -68,7 +155,26 @@ const user = new mongoose.Schema(
     },
     address: {
       type: String,
-      required: true,
+      default: "",
+    },
+    addresses: {
+      type: [addressSchema],
+      default: [],
+    },
+    paymentMethods: {
+      type: [paymentMethodSchema],
+      default: [],
+    },
+    preferences: {
+      theme: {
+        type: String,
+        enum: ["light", "dark", "system"],
+        default: "system",
+      },
+      newsletter: {
+        type: Boolean,
+        default: false,
+      },
     },
     avatar: {
       type: String,

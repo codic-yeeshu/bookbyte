@@ -186,10 +186,30 @@ const createOrder = async (req, res) => {
     const userData = await User.findById(id).populate("cart.book").lean();
     if (!userData) return res.status(404).json({ message: "User not found" });
 
-    const parsed = parseCheckoutPayload(req.body, {
-      fallbackName: userData.username,
-      fallbackAddress: userData.address,
-    });
+    const defaultAddr =
+      (userData.addresses || []).find((a) => a.isDefault) || userData.addresses?.[0];
+    const parsed = parseCheckoutPayload(
+      req.body?.shippingAddress
+        ? req.body
+        : {
+            ...req.body,
+            ...(defaultAddr && {
+              shippingAddress: {
+                name: defaultAddr.name || userData.name || userData.username,
+                line1: defaultAddr.line1,
+                line2: defaultAddr.line2,
+                city: defaultAddr.city,
+                state: defaultAddr.state,
+                pincode: defaultAddr.pincode,
+                phone: defaultAddr.phone,
+              },
+            }),
+          },
+      {
+        fallbackName: userData.name || userData.username,
+        fallbackAddress: userData.address,
+      }
+    );
     if (parsed.error) return res.status(400).json({ message: parsed.error });
 
     const { data: lines } = formatCartResponse(userData.cart || []);
