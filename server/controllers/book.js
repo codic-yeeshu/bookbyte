@@ -123,6 +123,14 @@ const extractBookFields = (body = {}) => {
     }
   }
 
+  if (body.releaseDate !== undefined && body.releaseDate !== null && body.releaseDate !== "") {
+    const parsedDate = new Date(body.releaseDate);
+    if (Number.isNaN(parsedDate.getTime())) {
+      return { error: "Invalid releaseDate" };
+    }
+    fields.releaseDate = parsedDate;
+  }
+
   if (body.authorRef !== undefined && body.authorRef !== null && body.authorRef !== "") {
     if (typeof body.authorRef !== "string" || !mongoose.Types.ObjectId.isValid(body.authorRef)) {
       return { error: "Invalid authorRef" };

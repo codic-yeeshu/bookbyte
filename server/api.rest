@@ -198,6 +198,12 @@ Authorization: Bearer {{userToken}}
 }
 
 ###
+GET {{bookUrl}}/bestsellers?period=week&limit=6
+
+###
+GET {{bookUrl}}/coming-soon?limit=12
+
+###
 GET {{bookUrl}}/get-book-by-id/:bookid
 Content-Type: application/json
 Authorization: Bearer {{userToken}}

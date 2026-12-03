@@ -78,6 +78,9 @@ const book = new mongoose.Schema(
     editionYear: {
       type: Number,
     },
+    releaseDate: {
+      type: Date,
+    },
     isbn: {
       type: String,
       trim: true,
@@ -118,5 +121,6 @@ book.index({ price: 1 });
 book.index({ createdAt: -1 });
 book.index({ ratingAverage: -1 });
 book.index({ authorRef: 1 });
+book.index({ releaseDate: 1 });
 
 module.exports = mongoose.model("books", book);

@@ -44,6 +44,13 @@ const orderItemSchema = new mongoose.Schema(
       required: true,
       min: 0,
     },
+    preorder: {
+      type: Boolean,
+      default: false,
+    },
+    releaseDate: {
+      type: Date,
+    },
   },
   { _id: false }
 );
